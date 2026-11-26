@@ -1,0 +1,12 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/TeachMeMore.Application/TeachMeMore.Application.csproj" />
+    <Project Path="src/TeachMeMore.Core/TeachMeMore.Core.csproj" />
+    <Project Path="src/TeachMeMore.Infrastructure/TeachMeMore.Infrastructure.csproj" />
+    <Project Path="src/TeachMeMore.Web/TeachMeMore.Web.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/TeachMeMore.IntegrationTests/TeachMeMore.IntegrationTests.csproj" />
+    <Project Path="tests/TeachMeMore.UnitTests/TeachMeMore.UnitTests.csproj" />
+  </Folder>
+</Solution>
