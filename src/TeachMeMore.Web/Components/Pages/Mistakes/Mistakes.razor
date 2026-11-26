@@ -1,0 +1,146 @@
+@page "/mistakes"
+@attribute [Authorize]
+@inject IStudyRepository StudyRepository
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+
+<PageTitle>Mistake Review — TeachMeMore</PageTitle>
+
+<div class="tmm-animate-in space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1>Mistake Review</h1>
+            <p class="mt-1 text-sm text-text-secondary">
+                Recurring incorrect answers collected for targeted practice.
+            </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-3">
+            <label class="inline-flex items-center gap-2 text-xs font-medium text-text-secondary">
+                <input type="checkbox"
+                       class="h-4 w-4 rounded border-border-subtle text-rose-primary focus:ring-rose-primary"
+                       checked="@_includeResolved"
+                       @onchange="ToggleIncludeResolvedAsync" />
+                <span>Show resolved</span>
+            </label>
+            <a href="/study/mistakes" class="tmm-btn-primary">
+                <LucideIcon Name="rotate-ccw" CssClass="h-4 w-4" />
+                <span>Practice Mistakes</span>
+            </a>
+        </div>
+    </div>
+
+    <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
+
+    @if (_isLoading)
+    {
+        <div class="tmm-card">
+            <LoadingSpinner Label="Loading mistake records..." />
+        </div>
+    }
+    else if (_mistakes.Count == 0)
+    {
+        <EmptyState Icon="check-circle"
+                    Title="No mistakes recorded"
+                    Description="Incorrect answers from your study sessions will appear here for targeted review." />
+    }
+    else
+    {
+        <div class="space-y-3">
+            @foreach (var m in _mistakes)
+            {
+                <div class="tmm-card-interactive space-y-3">
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="tmm-badge bg-rose-pale text-status-error">@m.OccurrenceCount miss(es)</span>
+                            <span class="text-xs font-medium text-text-secondary">@m.DeckTitle</span>
+                            @if (m.ResolvedAt.HasValue)
+                            {
+                                <span class="tmm-badge bg-status-success/15 text-status-success">Resolved</span>
+                            }
+                        </div>
+                        <span class="text-xs text-text-secondary">Last missed: @m.LastOccurredAt.ToLocalTime().ToString("g")</span>
+                    </div>
+
+                    <p class="text-sm font-semibold text-text-main">@m.Question</p>
+
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div class="rounded-lg border border-status-error/30 bg-rose-blush px-3 py-2 text-xs">
+                            <span class="font-semibold text-status-error">Last Response: </span>
+                            <span class="text-text-main">@(string.IsNullOrEmpty(m.LastSubmittedAnswer) ? "(blank)" : m.LastSubmittedAnswer)</span>
+                        </div>
+                        <div class="rounded-lg border border-status-success/30 bg-status-success/10 px-3 py-2 text-xs">
+                            <span class="font-semibold text-status-success">Expected Answer: </span>
+                            <span class="text-text-main">@m.ExpectedAnswer</span>
+                        </div>
+                    </div>
+
+                    @if (!m.ResolvedAt.HasValue)
+                    {
+                        <div class="flex justify-end">
+                            <button type="button" class="tmm-btn-secondary !px-3 !py-1.5 text-xs" @onclick="() => ResolveAsync(m.FlashcardId)">
+                                <LucideIcon Name="check" CssClass="h-3.5 w-3.5" />
+                                <span>Mark Resolved</span>
+                            </button>
+                        </div>
+                    }
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<MistakeRecordDto> _mistakes = [];
+    private bool _includeResolved;
+    private bool _isLoading = true;
+    private string? _errorMessage;
+
+    protected override async Task OnInitializedAsync() => await LoadAsync();
+
+    private async Task ToggleIncludeResolvedAsync(ChangeEventArgs e)
+    {
+        _includeResolved = (bool)(e.Value ?? false);
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is not null && !string.IsNullOrWhiteSpace(token))
+            {
+                _mistakes = (await StudyRepository.GetMistakeRecordsAsync(session.UserId, _includeResolved, token)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to load mistakes: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task ResolveAsync(Guid flashcardId)
+    {
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is null || string.IsNullOrWhiteSpace(token)) return;
+
+            await StudyRepository.ResolveMistakeAsync(session.UserId, flashcardId, token);
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to resolve mistake: {ex.Message}";
+        }
+    }
+}

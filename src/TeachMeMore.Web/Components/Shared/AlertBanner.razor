@@ -1,0 +1,48 @@
+@if (!string.IsNullOrWhiteSpace(Message))
+{
+    <div role="alert" class="flex items-start gap-3 rounded-xl border px-4 py-3 text-sm @GetContainerClasses()">
+        <LucideIcon Name="@GetIconName()" CssClass="mt-0.5 h-4 w-4 shrink-0" />
+        <div class="flex-1">
+            @if (!string.IsNullOrWhiteSpace(Title))
+            {
+                <p class="font-medium">@Title</p>
+            }
+            <p class="@(string.IsNullOrWhiteSpace(Title) ? "" : "mt-0.5 opacity-90")">@Message</p>
+        </div>
+    </div>
+}
+
+@code {
+    [Parameter]
+    public AlertVariant Variant { get; set; } = AlertVariant.Info;
+
+    [Parameter]
+    public string? Title { get; set; }
+
+    [Parameter]
+    public string? Message { get; set; }
+
+    private string GetContainerClasses() => Variant switch
+    {
+        AlertVariant.Success => "border-status-success/40 bg-status-success/10 text-text-main",
+        AlertVariant.Warning => "border-status-warning/40 bg-cream-warm text-text-main",
+        AlertVariant.Error => "border-status-error/40 bg-rose-pale text-text-main",
+        _ => "border-status-info/40 bg-lavender-soft text-text-main"
+    };
+
+    private string GetIconName() => Variant switch
+    {
+        AlertVariant.Success => "check-circle",
+        AlertVariant.Warning => "alert-triangle",
+        AlertVariant.Error => "alert-circle",
+        _ => "info"
+    };
+
+    public enum AlertVariant
+    {
+        Info,
+        Success,
+        Warning,
+        Error
+    }
+}

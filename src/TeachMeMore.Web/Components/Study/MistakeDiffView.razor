@@ -1,0 +1,85 @@
+<div class="tmm-animate-in space-y-4 rounded-xl border border-status-error/30 bg-rose-blush/70 p-4">
+    <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-text-secondary">Your Submitted Answer</p>
+        <p class="mt-1 rounded-lg border border-border-subtle bg-surface-white px-3 py-2 text-sm text-text-main">
+            @(string.IsNullOrEmpty(Result.OriginalSubmitted) ? "(blank)" : Result.OriginalSubmitted)
+        </p>
+    </div>
+
+    <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-text-secondary">Character Comparison</p>
+        <div class="mt-1 flex flex-wrap items-center gap-0.5 rounded-lg border border-border-subtle bg-surface-white px-3 py-2 font-mono text-sm">
+            @foreach (var seg in Result.CharacterDiff)
+            {
+                @switch (seg.Operation)
+                {
+                    case DiffOperation.Equal:
+                        <span class="text-text-main">@seg.ExpectedText</span>
+                        break;
+                    case DiffOperation.Added:
+                        <span class="rounded bg-status-error/20 px-0.5 text-status-error line-through" title="Extra character(s)">@seg.SubmittedText</span>
+                        break;
+                    case DiffOperation.Missing:
+                        <span class="rounded bg-status-warning/25 px-0.5 font-semibold text-status-warning underline" title="Missing character(s)">@seg.ExpectedText</span>
+                        break;
+                    case DiffOperation.Replaced:
+                        <span class="rounded bg-status-error/20 px-0.5 text-status-error line-through" title="Incorrect">@seg.SubmittedText</span>
+                        <span class="rounded bg-status-success/20 px-0.5 font-semibold text-status-success" title="Expected">@seg.ExpectedText</span>
+                        break;
+                }
+            }
+        </div>
+    </div>
+
+    @if (Result.WordDiff.Count > 1)
+    {
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-wide text-text-secondary">Word Comparison</p>
+            <div class="mt-1 flex flex-wrap items-center gap-1.5 rounded-lg border border-border-subtle bg-surface-white px-3 py-2 text-sm">
+                @foreach (var seg in Result.WordDiff)
+                {
+                    @switch (seg.Operation)
+                    {
+                        case DiffOperation.Equal:
+                            <span class="text-text-main">@seg.ExpectedText</span>
+                            break;
+                        case DiffOperation.Added:
+                            <span class="rounded bg-status-error/20 px-1.5 py-0.5 text-status-error line-through" title="Additional word">@seg.SubmittedText</span>
+                            break;
+                        case DiffOperation.Missing:
+                            <span class="rounded bg-status-warning/25 px-1.5 py-0.5 font-medium text-status-warning underline" title="Missing word">@seg.ExpectedText</span>
+                            break;
+                        case DiffOperation.Replaced:
+                            <span class="rounded bg-status-error/20 px-1.5 py-0.5 text-status-error line-through">@seg.SubmittedText</span>
+                            <span class="rounded bg-status-success/20 px-1.5 py-0.5 font-medium text-status-success">@seg.ExpectedText</span>
+                            break;
+                    }
+                }
+            </div>
+        </div>
+    }
+
+    <div>
+        <p class="text-xs font-semibold uppercase tracking-wide text-status-success">Expected Answer</p>
+        <p class="mt-1 rounded-lg border border-status-success/40 bg-status-success/10 px-3 py-2 text-sm font-medium text-text-main">
+            @Result.ExpectedAnswer
+        </p>
+    </div>
+
+    <div class="flex flex-wrap gap-3 text-[11px] text-text-secondary">
+        <span class="inline-flex items-center gap-1">
+            <span class="h-2.5 w-2.5 rounded-sm bg-status-error/30"></span> Incorrect / Extra
+        </span>
+        <span class="inline-flex items-center gap-1">
+            <span class="h-2.5 w-2.5 rounded-sm bg-status-warning/40"></span> Missing
+        </span>
+        <span class="inline-flex items-center gap-1">
+            <span class="h-2.5 w-2.5 rounded-sm bg-status-success/30"></span> Expected
+        </span>
+    </div>
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public AnswerEvaluationResult Result { get; set; } = default!;
+}

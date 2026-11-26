@@ -1,0 +1,138 @@
+@page "/profile"
+@attribute [Authorize]
+@using System.ComponentModel.DataAnnotations
+@inject IProfileRepository ProfileRepository
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+
+<PageTitle>Profile — TeachMeMore</PageTitle>
+
+<div class="space-y-6">
+    <div>
+        <h1>Profile</h1>
+        <p class="mt-1 text-sm text-text-secondary">Manage your personal study profile stored in Supabase.</p>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="tmm-card">
+            <LoadingSpinner Label="Loading your profile..." />
+        </div>
+    }
+    else
+    {
+        <div class="tmm-card max-w-2xl space-y-5">
+            <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
+            <AlertBanner Variant="AlertBanner.AlertVariant.Success" Message="@_successMessage" />
+
+            <EditForm Model="_model" OnValidSubmit="HandleSaveAsync" FormName="ProfileForm" class="space-y-4">
+                <DataAnnotationsValidator />
+
+                <div>
+                    <label class="mb-1.5 block text-sm font-medium text-text-main">Email address</label>
+                    <input type="text" class="tmm-input bg-rose-blush/60 text-text-secondary" value="@_email" disabled />
+                </div>
+
+                <div>
+                    <label for="profile-name" class="mb-1.5 block text-sm font-medium text-text-main">Full name</label>
+                    <InputText id="profile-name" class="tmm-input" placeholder="Your name" @bind-Value="_model.FullName" />
+                    <ValidationMessage For="@(() => _model.FullName)" class="mt-1 text-xs text-status-error" />
+                </div>
+
+                <div>
+                    <label for="profile-avatar" class="mb-1.5 block text-sm font-medium text-text-main">Avatar URL (optional)</label>
+                    <InputText id="profile-avatar" class="tmm-input" placeholder="https://..." @bind-Value="_model.AvatarUrl" />
+                    <ValidationMessage For="@(() => _model.AvatarUrl)" class="mt-1 text-xs text-status-error" />
+                </div>
+
+                <div class="flex items-center justify-end gap-3 pt-2">
+                    <button type="submit" class="tmm-btn-primary" disabled="@_isSaving">
+                        @(_isSaving ? "Saving..." : "Save profile")
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    }
+</div>
+
+@code {
+    private readonly ProfileFormModel _model = new();
+    private string _email = string.Empty;
+    private bool _isLoading = true;
+    private bool _isSaving;
+    private string? _errorMessage;
+    private string? _successMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var session = SessionState.CurrentSession;
+        var token = await AuthProvider.GetValidAccessTokenAsync();
+        if (session is null || string.IsNullOrWhiteSpace(token))
+        {
+            _isLoading = false;
+            return;
+        }
+
+        _email = session.Email;
+        _model.FullName = session.FullName ?? string.Empty;
+
+        var profile = await ProfileRepository.GetProfileAsync(session.UserId, session.Email, token);
+        if (profile is not null)
+        {
+            _model.FullName = profile.FullName ?? string.Empty;
+            _model.AvatarUrl = profile.AvatarUrl ?? string.Empty;
+        }
+
+        _isLoading = false;
+    }
+
+    private async Task HandleSaveAsync()
+    {
+        _errorMessage = null;
+        _successMessage = null;
+        _isSaving = true;
+
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is null || string.IsNullOrWhiteSpace(token))
+            {
+                _errorMessage = "Your session has expired. Please sign in again.";
+                return;
+            }
+
+            var updated = await ProfileRepository.UpdateProfileAsync(
+                session.UserId,
+                session.Email,
+                new UpdateProfileRequest(_model.FullName, _model.AvatarUrl),
+                token);
+
+            if (updated is null)
+            {
+                _errorMessage = "Unable to save profile changes. Check your Supabase connection and RLS policies.";
+                return;
+            }
+
+            await AuthProvider.SetSessionAsync(session with { FullName = updated.FullName });
+            _successMessage = "Profile updated.";
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error updating profile: {ex.Message}";
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private sealed class ProfileFormModel
+    {
+        [StringLength(120, ErrorMessage = "Full name must be 120 characters or fewer.")]
+        public string FullName { get; set; } = string.Empty;
+
+        [Url(ErrorMessage = "Enter a valid URL.")]
+        public string? AvatarUrl { get; set; }
+    }
+}

@@ -1,0 +1,30 @@
+<div class="tmm-card flex flex-col items-center justify-center py-12 text-center">
+    <div class="mb-4 flex h-12 w-12 items-center justify-center rounded-2xl bg-lavender-soft text-rose-deep">
+        <LucideIcon Name="@Icon" CssClass="h-6 w-6" />
+    </div>
+    <h3 class="text-base font-semibold text-text-main">@Title</h3>
+    @if (!string.IsNullOrWhiteSpace(Description))
+    {
+        <p class="mt-1 max-w-md text-sm text-text-secondary">@Description</p>
+    }
+    @if (ChildContent is not null)
+    {
+        <div class="mt-5">
+            @ChildContent
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired]
+    public string Title { get; set; } = string.Empty;
+
+    [Parameter]
+    public string? Description { get; set; }
+
+    [Parameter]
+    public string Icon { get; set; } = "layers";
+
+    [Parameter]
+    public RenderFragment? ChildContent { get; set; }
+}

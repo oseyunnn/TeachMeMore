@@ -1,0 +1,315 @@
+@page "/study"
+@page "/study/{DeckId:guid}"
+@page "/study/{Mode}"
+@attribute [Authorize]
+@inject IStudyRepository StudyRepository
+@inject IAnswerEvaluator AnswerEvaluator
+@inject ISpacedRepetitionScheduler Scheduler
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+
+<PageTitle>Study Session — TeachMeMore</PageTitle>
+
+<div class="tmm-animate-in mx-auto max-w-3xl space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-3">
+        <div>
+            <h1>@(IsMistakeMode ? "Targeted Mistake Practice" : "Study Session")</h1>
+            <p class="mt-1 text-sm text-text-secondary">
+                Strict recall: capitalization and extra spaces are ignored, but spelling and wording must match.
+            </p>
+        </div>
+        <a href="/decks" class="tmm-btn-secondary">Exit Session</a>
+    </div>
+
+    <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
+
+    @if (_isLoading)
+    {
+        <div class="tmm-card">
+            <LoadingSpinner Label="Preparing your study queue..." />
+        </div>
+    }
+    else if (_queue.Count == 0)
+    {
+        <EmptyState Icon="check-circle"
+                    Title="All caught up"
+                    Description="@(IsMistakeMode ? "You have no unresolved mistakes to practice." : "No cards are due for review right now. Check your decks or create new flashcards.")">
+            <div class="flex gap-2">
+                <a href="/decks" class="tmm-btn-secondary">Deck Library</a>
+                <a href="/notes" class="tmm-btn-primary">Create from Notes</a>
+            </div>
+        </EmptyState>
+    }
+    else if (_isComplete)
+    {
+        <div class="tmm-card tmm-animate-in space-y-6 text-center">
+            <div class="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-status-success/15 text-status-success">
+                <LucideIcon Name="check-circle" CssClass="h-8 w-8" />
+            </div>
+            <div>
+                <h2>Session Complete</h2>
+                <p class="mt-1 text-sm text-text-secondary">Your review history and spaced-repetition schedule have been updated.</p>
+            </div>
+
+            <div class="grid grid-cols-3 gap-4">
+                <div class="rounded-xl bg-rose-blush p-4">
+                    <p class="text-xs text-text-secondary">Reviewed</p>
+                    <p class="mt-1 text-xl font-semibold text-text-main">@_queue.Count</p>
+                </div>
+                <div class="rounded-xl bg-status-success/10 p-4">
+                    <p class="text-xs text-text-secondary">Correct</p>
+                    <p class="mt-1 text-xl font-semibold text-status-success">@_correctCount</p>
+                </div>
+                <div class="rounded-xl bg-rose-pale p-4">
+                    <p class="text-xs text-text-secondary">Incorrect</p>
+                    <p class="mt-1 text-xl font-semibold text-status-error">@_incorrectCount</p>
+                </div>
+            </div>
+
+            <div class="flex justify-center gap-3">
+                <a href="/" class="tmm-btn-secondary">Back to Dashboard</a>
+                <button type="button" class="tmm-btn-primary" @onclick="RestartAsync">Study Again</button>
+            </div>
+        </div>
+    }
+    else
+    {
+        var current = _queue[_currentIndex];
+        var progressPct = (int)Math.Round((_currentIndex + (_evaluation is not null ? 1 : 0)) * 100.0 / _queue.Count);
+
+        <div class="space-y-2">
+            <div class="flex items-center justify-between text-xs text-text-secondary">
+                <span>Card @(_currentIndex + 1) of @_queue.Count &middot; @current.DeckTitle</span>
+                <span>@progressPct%</span>
+            </div>
+            <div class="tmm-progress-track">
+                <div class="tmm-progress-fill" style="width: @(progressPct)%"></div>
+            </div>
+        </div>
+
+        <div class="tmm-card space-y-6">
+            <div class="flex items-center justify-between gap-2">
+                <span class="tmm-badge bg-lavender-soft text-text-main">
+                    @(current.ReviewState?.LearningStatus.ToString() ?? "New")
+                </span>
+                @if (current.ReviewState is { } st)
+                {
+                    <span class="text-xs text-text-secondary">
+                        Interval: @st.IntervalDays d &middot; Ease: @st.EaseFactor
+                    </span>
+                }
+            </div>
+
+            <div class="rounded-xl bg-rose-blush/60 p-6">
+                <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Question</p>
+                <p class="mt-2 text-lg font-medium text-text-main">@current.Flashcard.Question</p>
+            </div>
+
+            @if (_evaluation is null)
+            {
+                <div class="space-y-4">
+                    <div>
+                        <label for="study-answer" class="mb-1.5 block text-sm font-medium text-text-main">Your answer</label>
+                        <textarea id="study-answer"
+                                  rows="3"
+                                  class="tmm-input"
+                                  placeholder="Type the exact answer..."
+                                  @bind="_submittedAnswer"
+                                  @bind:event="oninput"></textarea>
+                    </div>
+
+                    <div class="flex flex-wrap items-center justify-between gap-2">
+                        <button type="button" class="tmm-btn-secondary" @onclick="() => _showHint = !_showHint">
+                            <LucideIcon Name="eye" CssClass="h-4 w-4" />
+                            <span>@(_showHint ? "Hide Hint" : "First-Letter Hint")</span>
+                        </button>
+
+                        <button type="button" class="tmm-btn-primary" @onclick="SubmitAnswerAsync" disabled="@_isSubmitting">
+                            <LucideIcon Name="check" CssClass="h-4 w-4" />
+                            <span>@(_isSubmitting ? "Checking..." : "Check Answer")</span>
+                        </button>
+                    </div>
+
+                    @if (_showHint && current.Flashcard.Answer.Length > 0)
+                    {
+                        <p class="text-xs text-text-secondary">
+                            Hint: Starts with <strong>@current.Flashcard.Answer[0]</strong> (@current.Flashcard.Answer.Length characters)
+                        </p>
+                    }
+                </div>
+            }
+            else
+            {
+                <div class="space-y-4">
+                    @if (_evaluation.IsCorrect)
+                    {
+                        <AlertBanner Variant="AlertBanner.AlertVariant.Success"
+                                     Title="Correct!"
+                                     Message="@_scheduleSummary" />
+                    }
+                    else
+                    {
+                        <AlertBanner Variant="AlertBanner.AlertVariant.Error"
+                                     Title="Not quite — review the differences below"
+                                     Message="@_scheduleSummary" />
+                        <MistakeDiffView Result="_evaluation" />
+                    }
+
+                    <div class="flex justify-end pt-2">
+                        <button type="button" class="tmm-btn-primary" @onclick="NextCardAsync">
+                            <span>@(_currentIndex + 1 >= _queue.Count ? "Finish Session" : "Next Card")</span>
+                            <LucideIcon Name="arrow-right" CssClass="h-4 w-4" />
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter] public Guid? DeckId { get; set; }
+    [Parameter] public string? Mode { get; set; }
+
+    private bool IsMistakeMode => string.Equals(Mode, "mistakes", StringComparison.OrdinalIgnoreCase);
+
+    private List<StudyCardItem> _queue = [];
+    private int _currentIndex;
+    private Guid? _sessionId;
+    private int _correctCount;
+    private int _incorrectCount;
+    private string _submittedAnswer = string.Empty;
+    private bool _showHint;
+    private bool _isLoading = true;
+    private bool _isSubmitting;
+    private bool _isComplete;
+    private AnswerEvaluationResult? _evaluation;
+    private string? _scheduleSummary;
+    private string? _errorMessage;
+
+    protected override async Task OnParametersSetAsync() => await LoadQueueAsync();
+
+    private async Task RestartAsync() => await LoadQueueAsync();
+
+    private async Task LoadQueueAsync()
+    {
+        _isLoading = true;
+        _isComplete = false;
+        _currentIndex = 0;
+        _correctCount = 0;
+        _incorrectCount = 0;
+        _submittedAnswer = string.Empty;
+        _evaluation = null;
+        _showHint = false;
+        _errorMessage = null;
+
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is null || string.IsNullOrWhiteSpace(token)) return;
+
+            _queue = IsMistakeMode
+                ? (await StudyRepository.GetMistakePracticeCardsAsync(session.UserId, token)).ToList()
+                : (await StudyRepository.GetDueCardsAsync(session.UserId, DeckId, token)).ToList();
+
+            if (_queue.Count > 0)
+            {
+                var created = await StudyRepository.StartSessionAsync(session.UserId, DeckId, _queue.Count, token);
+                _sessionId = created?.Id;
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to load study session: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private async Task SubmitAnswerAsync()
+    {
+        _isSubmitting = true;
+        _errorMessage = null;
+
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is null || string.IsNullOrWhiteSpace(token)) return;
+
+            var card = _queue[_currentIndex];
+            var now = DateTimeOffset.UtcNow;
+
+            _evaluation = AnswerEvaluator.Evaluate(_submittedAnswer, card.Flashcard.Answer);
+
+            if (_evaluation.IsCorrect)
+            {
+                _correctCount++;
+                await StudyRepository.ResolveMistakeAsync(session.UserId, card.Flashcard.Id, token);
+            }
+            else
+            {
+                _incorrectCount++;
+                await StudyRepository.UpsertMistakeAsync(
+                    session.UserId,
+                    card.Flashcard.Id,
+                    _evaluation.OriginalSubmitted,
+                    card.Flashcard.Answer,
+                    token);
+            }
+
+            var nextState = Scheduler.ScheduleNext(card.ReviewState, session.UserId, card.Flashcard.Id, _evaluation.IsCorrect, now);
+            await StudyRepository.UpsertReviewStateAsync(nextState, token);
+
+            await StudyRepository.RecordAttemptAsync(new ReviewAttempt
+            {
+                Id = Guid.NewGuid(),
+                UserId = session.UserId,
+                FlashcardId = card.Flashcard.Id,
+                SessionId = _sessionId,
+                SubmittedAnswer = _evaluation.OriginalSubmitted,
+                ExpectedAnswer = card.Flashcard.Answer,
+                IsCorrect = _evaluation.IsCorrect,
+                ReviewedAt = now
+            }, token);
+
+            _scheduleSummary = nextState.IntervalDays > 0
+                ? $"Scheduled next review in {nextState.IntervalDays} day(s) ({nextState.LearningStatus})."
+                : "Marked for relearning — will return in 15 minutes.";
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error recording answer: {ex.Message}";
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private async Task NextCardAsync()
+    {
+        _submittedAnswer = string.Empty;
+        _evaluation = null;
+        _scheduleSummary = null;
+        _showHint = false;
+
+        if (_currentIndex + 1 >= _queue.Count)
+        {
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (_sessionId.HasValue && !string.IsNullOrWhiteSpace(token))
+            {
+                await StudyRepository.CompleteSessionAsync(_sessionId.Value, _correctCount, _incorrectCount, token);
+            }
+
+            _isComplete = true;
+        }
+        else
+        {
+            _currentIndex++;
+        }
+    }
+}

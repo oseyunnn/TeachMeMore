@@ -1,0 +1,119 @@
+@page "/alerts"
+@attribute [Authorize]
+@inject IStudyRepository StudyRepository
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+
+<PageTitle>Forgetting Alerts — TeachMeMore</PageTitle>
+
+<div class="tmm-animate-in space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1>Forgetting Alerts</h1>
+            <p class="mt-1 text-sm text-text-secondary">
+                Based on your actual SM-2 review schedule — overdue, due today, approaching, and low-accuracy cards.
+            </p>
+        </div>
+        <a href="/study" class="tmm-btn-primary">
+            <LucideIcon Name="play" CssClass="h-4 w-4" />
+            <span>Study Due Cards</span>
+        </a>
+    </div>
+
+    <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
+
+    @if (!_isLoading && _alerts.Count > 0)
+    {
+        <div class="flex flex-wrap gap-2">
+            @foreach (var cat in new[] { "All", "Overdue", "Due Today", "Poor Performance", "Approaching Review" })
+            {
+                var count = cat == "All" ? _alerts.Count : _alerts.Count(a => a.AlertCategory == cat);
+                <button type="button"
+                        class="@(_selectedCategory == cat ? "tmm-btn-primary !px-3 !py-1.5 text-xs" : "tmm-btn-secondary !px-3 !py-1.5 text-xs")"
+                        @onclick="() => _selectedCategory = cat">
+                    <span>@cat (@count)</span>
+                </button>
+            }
+        </div>
+    }
+
+    @if (_isLoading)
+    {
+        <div class="tmm-card">
+            <LoadingSpinner Label="Checking your review schedule..." />
+        </div>
+    }
+    else if (FilteredAlerts.Count == 0)
+    {
+        <EmptyState Icon="bell"
+                    Title="No forgetting alerts"
+                    Description="Your cards are well within their spaced-repetition intervals." />
+    }
+    else
+    {
+        <div class="space-y-3">
+            @foreach (var alert in FilteredAlerts)
+            {
+                <div class="tmm-card-interactive flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                    <div class="space-y-1.5">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <span class="tmm-badge @GetBadgeClass(alert.AlertCategory)">@alert.AlertCategory</span>
+                            <span class="text-xs font-medium text-text-secondary">@alert.DeckTitle</span>
+                            <span class="text-xs text-text-secondary">&middot; @alert.LearningStatus</span>
+                        </div>
+                        <p class="text-sm font-semibold text-text-main">@alert.Question</p>
+                        <p class="text-xs text-text-secondary">
+                            Next review: @(alert.NextReviewAt?.ToLocalTime().ToString("g") ?? "Now")
+                            &middot; Correct: @alert.SuccessfulReviews &middot; Missed: @alert.FailedReviews
+                        </p>
+                    </div>
+                    <a href="@($"/study/{alert.DeckId}")" class="tmm-btn-secondary shrink-0">
+                        <LucideIcon Name="play" CssClass="h-4 w-4" />
+                        <span>Review Deck</span>
+                    </a>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<ForgettingAlertItem> _alerts = [];
+    private string _selectedCategory = "All";
+    private bool _isLoading = true;
+    private string? _errorMessage;
+
+    private List<ForgettingAlertItem> FilteredAlerts =>
+        _selectedCategory == "All"
+            ? _alerts
+            : _alerts.Where(a => a.AlertCategory == _selectedCategory).ToList();
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is not null && !string.IsNullOrWhiteSpace(token))
+            {
+                _alerts = (await StudyRepository.GetForgettingAlertsAsync(session.UserId, token)).ToList();
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to load forgetting alerts: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private static string GetBadgeClass(string category) => category switch
+    {
+        "Overdue" => "bg-rose-pale text-status-error",
+        "Due Today" => "bg-cream-warm text-status-warning",
+        "Poor Performance" => "bg-rose-pale text-rose-deep",
+        _ => "bg-lavender-soft text-status-info"
+    };
+}

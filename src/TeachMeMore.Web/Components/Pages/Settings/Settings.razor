@@ -1,0 +1,122 @@
+@page "/settings"
+@attribute [Authorize]
+@using System.ComponentModel.DataAnnotations
+@using Microsoft.Extensions.Options
+@using TeachMeMore.Infrastructure.Configuration
+@inject IAuthService AuthService
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+@inject IOptions<SupabaseOptions> SupabaseOptions
+
+<PageTitle>Settings — TeachMeMore</PageTitle>
+
+<div class="space-y-6">
+    <div>
+        <h1>Settings</h1>
+        <p class="mt-1 text-sm text-text-secondary">Manage your security and application configuration.</p>
+    </div>
+
+    <div class="grid gap-6 lg:grid-cols-2">
+        <div class="tmm-card space-y-4">
+            <h2>Change password</h2>
+            <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
+            <AlertBanner Variant="AlertBanner.AlertVariant.Success" Message="@_successMessage" />
+
+            <EditForm Model="_passwordModel" OnValidSubmit="HandlePasswordUpdateAsync" FormName="ChangePasswordForm" class="space-y-4">
+                <DataAnnotationsValidator />
+
+                <div>
+                    <label for="new-password" class="mb-1.5 block text-sm font-medium text-text-main">New password</label>
+                    <InputText id="new-password" type="password" class="tmm-input" placeholder="Minimum 8 characters" @bind-Value="_passwordModel.NewPassword" />
+                    <ValidationMessage For="@(() => _passwordModel.NewPassword)" class="mt-1 text-xs text-status-error" />
+                </div>
+
+                <div>
+                    <label for="confirm-new-password" class="mb-1.5 block text-sm font-medium text-text-main">Confirm new password</label>
+                    <InputText id="confirm-new-password" type="password" class="tmm-input" placeholder="Re-enter new password" @bind-Value="_passwordModel.ConfirmPassword" />
+                    <ValidationMessage For="@(() => _passwordModel.ConfirmPassword)" class="mt-1 text-xs text-status-error" />
+                </div>
+
+                <button type="submit" class="tmm-btn-primary" disabled="@_isUpdating">
+                    @(_isUpdating ? "Updating..." : "Update password")
+                </button>
+            </EditForm>
+        </div>
+
+        <div class="tmm-card space-y-4">
+            <h2>Account &amp; Connection</h2>
+            <dl class="space-y-3 text-sm">
+                <div class="flex items-center justify-between border-b border-border-subtle pb-2">
+                    <dt class="text-text-secondary">Signed in as</dt>
+                    <dd class="font-medium text-text-main">@(SessionState.CurrentSession?.Email ?? "Unknown")</dd>
+                </div>
+                <div class="flex items-center justify-between border-b border-border-subtle pb-2">
+                    <dt class="text-text-secondary">Supabase integration</dt>
+                    <dd class="font-medium @(SupabaseOptions.Value.IsConfigured ? "text-status-success" : "text-status-warning")">
+                        @(SupabaseOptions.Value.IsConfigured ? "Configured" : "Not configured")
+                    </dd>
+                </div>
+                <div class="flex items-center justify-between">
+                    <dt class="text-text-secondary">Session expires</dt>
+                    <dd class="text-text-main">
+                        @(SessionState.CurrentSession?.ExpiresAt.ToLocalTime().ToString("g") ?? "-")
+                    </dd>
+                </div>
+            </dl>
+        </div>
+    </div>
+</div>
+
+@code {
+    private readonly PasswordModel _passwordModel = new();
+    private bool _isUpdating;
+    private string? _errorMessage;
+    private string? _successMessage;
+
+    private async Task HandlePasswordUpdateAsync()
+    {
+        _errorMessage = null;
+        _successMessage = null;
+        _isUpdating = true;
+
+        try
+        {
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (string.IsNullOrWhiteSpace(token))
+            {
+                _errorMessage = "Your session has expired. Please sign in again.";
+                return;
+            }
+
+            var result = await AuthService.UpdatePasswordAsync(token, _passwordModel.NewPassword);
+            if (!result.Succeeded)
+            {
+                _errorMessage = result.ErrorMessage ?? "Unable to update password.";
+                return;
+            }
+
+            _passwordModel.NewPassword = string.Empty;
+            _passwordModel.ConfirmPassword = string.Empty;
+            _successMessage = "Your password has been updated.";
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error updating password: {ex.Message}";
+        }
+        finally
+        {
+            _isUpdating = false;
+        }
+    }
+
+    private sealed class PasswordModel
+    {
+        [Required(ErrorMessage = "New password is required.")]
+        [MinLength(8, ErrorMessage = "Password must be at least 8 characters.")]
+        public string NewPassword { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please confirm your new password.")]
+        [Compare(nameof(NewPassword), ErrorMessage = "Passwords do not match.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+}

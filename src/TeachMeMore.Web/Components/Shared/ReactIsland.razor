@@ -1,0 +1,84 @@
+@using System.Text.Json
+@inject IJSRuntime JS
+@implements IAsyncDisposable
+
+<div @ref="_containerRef" class="@CssClass"></div>
+
+@code {
+    private static readonly JsonSerializerOptions SerializerOptions = new(JsonSerializerDefaults.Web);
+
+    private ElementReference _containerRef;
+    private IJSObjectReference? _bridgeModule;
+    private DotNetObjectReference<ReactIsland>? _dotNetRef;
+    private bool _isMounted;
+    private string? _lastSerializedProps;
+
+    [Parameter, EditorRequired]
+    public string ComponentName { get; set; } = string.Empty;
+
+    [Parameter]
+    public object? Props { get; set; }
+
+    [Parameter]
+    public string? CssClass { get; set; }
+
+    [Parameter]
+    public EventCallback<(string EventName, string? PayloadJson)> OnReactEvent { get; set; }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _bridgeModule = await JS.InvokeAsync<IJSObjectReference>("import", "./js/react-bridge.js");
+            _dotNetRef = DotNetObjectReference.Create(this);
+            _lastSerializedProps = SerializeProps();
+            await _bridgeModule.InvokeVoidAsync("mount", _containerRef, ComponentName, _lastSerializedProps, _dotNetRef);
+            _isMounted = true;
+        }
+    }
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (_isMounted && _bridgeModule is not null)
+        {
+            var currentProps = SerializeProps();
+            if (!string.Equals(currentProps, _lastSerializedProps, StringComparison.Ordinal))
+            {
+                _lastSerializedProps = currentProps;
+                await _bridgeModule.InvokeVoidAsync("update", _containerRef, currentProps, _dotNetRef);
+            }
+        }
+    }
+
+    [JSInvokable]
+    public async Task HandleReactEventAsync(string eventName, string? payloadJson)
+    {
+        if (OnReactEvent.HasDelegate)
+        {
+            await OnReactEvent.InvokeAsync((eventName, payloadJson));
+        }
+    }
+
+    private string SerializeProps()
+    {
+        return Props is null ? "{}" : JsonSerializer.Serialize(Props, SerializerOptions);
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        if (_isMounted && _bridgeModule is not null)
+        {
+            try
+            {
+                await _bridgeModule.InvokeVoidAsync("unmount", _containerRef);
+                await _bridgeModule.DisposeAsync();
+            }
+            catch (JSDisconnectedException)
+            {
+                // Circuit already disconnected; browser resources are cleaned up.
+            }
+        }
+
+        _dotNetRef?.Dispose();
+    }
+}

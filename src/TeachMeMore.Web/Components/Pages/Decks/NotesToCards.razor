@@ -1,0 +1,289 @@
+@page "/notes"
+@attribute [Authorize]
+@inject INotesToCardsService NotesService
+@inject IDeckRepository DeckRepository
+@inject IFlashcardRepository FlashcardRepository
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+@inject NavigationManager Navigation
+
+<PageTitle>Notes to Cards — TeachMeMore</PageTitle>
+
+<div class="tmm-animate-in space-y-6">
+    <div>
+        <h1>Notes to Cards</h1>
+        <p class="mt-1 text-sm text-text-secondary">
+            Paste your study notes below. Cards are generated strictly from your supplied text — no invented facts.
+        </p>
+    </div>
+
+    <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
+    <AlertBanner Variant="AlertBanner.AlertVariant.Success" Message="@_successMessage" />
+
+    <div class="grid gap-6 lg:grid-cols-12">
+        <section class="tmm-card space-y-4 lg:col-span-5">
+            <h2>1. Paste Study Notes</h2>
+            <p class="text-xs text-text-secondary">
+                Supported formats: <code>Term: Definition</code>, <code>Term - Definition</code>, <code>Q: ... / A: ...</code>,
+                definitional sentences (<code>X is Y</code>), or Markdown headings with bullet points.
+            </p>
+
+            <textarea rows="12"
+                      class="tmm-input font-normal"
+                      placeholder="Example:&#10;Photosynthesis: Process by which plants convert light energy into chemical energy&#10;Mitochondria - Powerhouse organelle responsible for ATP synthesis&#10;Q: What molecule stores cellular energy?&#10;A: ATP"
+                      @bind="_rawNotes"
+                      @bind:event="oninput"></textarea>
+
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <button type="button" class="tmm-btn-secondary" @onclick="LoadSampleNotes">
+                    <span>Insert Sample Notes</span>
+                </button>
+                <button type="button" class="tmm-btn-primary" @onclick="GenerateCards" disabled="@string.IsNullOrWhiteSpace(_rawNotes)">
+                    <LucideIcon Name="refresh" CssClass="h-4 w-4" />
+                    <span>Generate Flashcards</span>
+                </button>
+            </div>
+        </section>
+
+        <section class="tmm-card space-y-4 lg:col-span-7">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                    <h2>2. Preview &amp; Edit Cards (@_drafts.Count)</h2>
+                    <p class="text-xs text-text-secondary">Edit any question or answer before saving to a deck.</p>
+                </div>
+                @if (_drafts.Count > 0)
+                {
+                    <button type="button" class="tmm-btn-secondary !px-3 !py-1.5 text-xs" @onclick="GenerateCards">
+                        <LucideIcon Name="refresh" CssClass="h-3.5 w-3.5" />
+                        <span>Regenerate</span>
+                    </button>
+                }
+            </div>
+
+            @if (_drafts.Count == 0)
+            {
+                <EmptyState Icon="file-text"
+                            Title="No generated cards yet"
+                            Description="Paste your notes on the left and click Generate Flashcards to preview them here." />
+            }
+            else
+            {
+                <div class="max-h-[420px] space-y-3 overflow-y-auto pr-1">
+                    @foreach (var draft in _drafts)
+                    {
+                        <div class="rounded-xl border border-border-subtle bg-rose-blush/40 p-4 transition-colors hover:border-rose-primary/40">
+                            <div class="mb-2 flex items-center justify-between gap-2">
+                                <label class="inline-flex items-center gap-2 text-xs font-medium text-text-main">
+                                    <input type="checkbox"
+                                           class="h-4 w-4 rounded border-border-subtle text-rose-primary focus:ring-rose-primary"
+                                           checked="@draft.IsSelected"
+                                           @onchange="e => ToggleDraft(draft.TempId, (bool)(e.Value ?? false))" />
+                                    <span>Include card</span>
+                                </label>
+                                <button type="button"
+                                        class="text-xs font-medium text-status-error hover:underline"
+                                        @onclick="() => RemoveDraft(draft.TempId)">
+                                    Delete
+                                </button>
+                            </div>
+
+                            <div class="space-y-2">
+                                <input type="text"
+                                       class="tmm-input text-sm font-medium"
+                                       value="@draft.Question"
+                                       @onchange="e => UpdateDraftQuestion(draft.TempId, e.Value?.ToString() ?? string.Empty)" />
+                                <input type="text"
+                                       class="tmm-input text-sm"
+                                       value="@draft.Answer"
+                                       @onchange="e => UpdateDraftAnswer(draft.TempId, e.Value?.ToString() ?? string.Empty)" />
+                            </div>
+                        </div>
+                    }
+                </div>
+
+                <div class="border-t border-border-subtle pt-4 space-y-3">
+                    <div class="grid gap-3 sm:grid-cols-2">
+                        <div>
+                            <label for="target-deck" class="mb-1 block text-xs font-medium text-text-secondary">Save into deck</label>
+                            <select id="target-deck" class="tmm-input" @bind="_selectedDeckId">
+                                <option value="">+ Create a new deck</option>
+                                @foreach (var d in _decks)
+                                {
+                                    <option value="@d.Id">@d.Title</option>
+                                }
+                            </select>
+                        </div>
+
+                        @if (string.IsNullOrWhiteSpace(_selectedDeckId))
+                        {
+                            <div>
+                                <label for="new-deck-title" class="mb-1 block text-xs font-medium text-text-secondary">New deck title</label>
+                                <input id="new-deck-title" type="text" class="tmm-input" placeholder="e.g., Biology Chapter 4" @bind="_newDeckTitle" />
+                            </div>
+                        }
+                    </div>
+
+                    <div class="flex justify-end">
+                        <button type="button" class="tmm-btn-primary" @onclick="SaveSelectedAsync" disabled="@_isSaving">
+                            <LucideIcon Name="check" CssClass="h-4 w-4" />
+                            <span>@(_isSaving ? "Saving..." : $"Save {_drafts.Count(d => d.IsSelected)} Cards")</span>
+                        </button>
+                    </div>
+                </div>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private string _rawNotes = string.Empty;
+    private List<EditableDraft> _drafts = [];
+    private List<DeckDto> _decks = [];
+    private string _selectedDeckId = string.Empty;
+    private string _newDeckTitle = string.Empty;
+    private bool _isSaving;
+    private string? _errorMessage;
+    private string? _successMessage;
+
+    protected override async Task OnInitializedAsync()
+    {
+        var session = SessionState.CurrentSession;
+        var token = await AuthProvider.GetValidAccessTokenAsync();
+        if (session is not null && !string.IsNullOrWhiteSpace(token))
+        {
+            _decks = (await DeckRepository.GetDecksAsync(session.UserId, token)).ToList();
+        }
+    }
+
+    private void LoadSampleNotes()
+    {
+        _rawNotes =
+            "## Cellular Biology\n" +
+            "- Photosynthesis: Process that converts light energy into chemical energy in plants\n" +
+            "- Mitochondria: Organelle that produces ATP through cellular respiration\n" +
+            "Q: What molecule is the primary energy currency of the cell?\n" +
+            "A: ATP";
+    }
+
+    private void GenerateCards()
+    {
+        _errorMessage = null;
+        _successMessage = null;
+        var generated = NotesService.GenerateFromNotes(_rawNotes);
+        _drafts = generated.Select(g => new EditableDraft
+        {
+            TempId = g.TempId,
+            Question = g.Question,
+            Answer = g.Answer,
+            IsSelected = g.IsSelected
+        }).ToList();
+
+        if (_drafts.Count == 0)
+        {
+            _errorMessage = "Could not extract structured Q&A pairs. Try formatting lines as 'Term: Definition' or 'Q: ... / A: ...'.";
+        }
+    }
+
+    private void ToggleDraft(Guid id, bool selected)
+    {
+        var item = _drafts.FirstOrDefault(d => d.TempId == id);
+        if (item is not null) item.IsSelected = selected;
+    }
+
+    private void UpdateDraftQuestion(Guid id, string value)
+    {
+        var item = _drafts.FirstOrDefault(d => d.TempId == id);
+        if (item is not null) item.Question = value;
+    }
+
+    private void UpdateDraftAnswer(Guid id, string value)
+    {
+        var item = _drafts.FirstOrDefault(d => d.TempId == id);
+        if (item is not null) item.Answer = value;
+    }
+
+    private void RemoveDraft(Guid id) => _drafts.RemoveAll(d => d.TempId == id);
+
+    private async Task SaveSelectedAsync()
+    {
+        _errorMessage = null;
+        _successMessage = null;
+
+        var selected = _drafts
+            .Where(d => d.IsSelected && !string.IsNullOrWhiteSpace(d.Question) && !string.IsNullOrWhiteSpace(d.Answer))
+            .ToList();
+
+        if (selected.Count == 0)
+        {
+            _errorMessage = "Select at least one valid flashcard to save.";
+            return;
+        }
+
+        _isSaving = true;
+
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is null || string.IsNullOrWhiteSpace(token))
+            {
+                _errorMessage = "Your session has expired. Please sign in again.";
+                return;
+            }
+
+            Guid targetDeckId;
+            if (Guid.TryParse(_selectedDeckId, out var parsedDeckId))
+            {
+                targetDeckId = parsedDeckId;
+            }
+            else
+            {
+                if (string.IsNullOrWhiteSpace(_newDeckTitle))
+                {
+                    _errorMessage = "Enter a title for the new deck or select an existing deck.";
+                    return;
+                }
+
+                var createdDeck = await DeckRepository.CreateDeckAsync(
+                    session.UserId,
+                    new SaveDeckRequest(_newDeckTitle, "Created from study notes."),
+                    token);
+
+                if (createdDeck is null)
+                {
+                    _errorMessage = "Unable to create deck. Verify your Supabase connection.";
+                    return;
+                }
+
+                targetDeckId = createdDeck.Id;
+            }
+
+            var requests = selected.Select(s => new SaveFlashcardRequest(s.Question, s.Answer, CardSource.NotesGenerated));
+            var saved = await FlashcardRepository.CreateBatchAsync(targetDeckId, requests, token);
+
+            if (saved.Count == 0)
+            {
+                _errorMessage = "Failed to save flashcards to Supabase.";
+                return;
+            }
+
+            Navigation.NavigateTo($"/decks/{targetDeckId}");
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error saving cards: {ex.Message}";
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private sealed class EditableDraft
+    {
+        public Guid TempId { get; set; }
+        public string Question { get; set; } = string.Empty;
+        public string Answer { get; set; } = string.Empty;
+        public bool IsSelected { get; set; } = true;
+    }
+}

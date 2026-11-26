@@ -1,0 +1,12 @@
+<div class="flex flex-col items-center justify-center gap-3 py-8 text-center">
+    <div class="h-7 w-7 animate-spin rounded-full border-2 border-border-subtle border-t-rose-primary"></div>
+    @if (!string.IsNullOrWhiteSpace(Label))
+    {
+        <p class="text-sm text-text-secondary">@Label</p>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public string? Label { get; set; }
+}
