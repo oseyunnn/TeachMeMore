@@ -1,0 +1,37 @@
+using TeachMeMore.Application.AnswerEvaluation;
+
+namespace TeachMeMore.UnitTests;
+
+public sealed class StrictAnswerEvaluatorTests
+{
+    private readonly StrictAnswerEvaluator _evaluator = new(new MistakeHighlighter());
+
+    [Theory]
+    [InlineData("Photosynthesis", "Photosynthesis", true)]
+    [InlineData("photosynthesis", "Photosynthesis", true)]
+    [InlineData("  photosynthesis  ", "Photosynthesis", true)]
+    [InlineData("cellular   respiration", "Cellular Respiration", true)]
+    [InlineData("Photosyntesis", "Photosynthesis", false)]
+    [InlineData("Photo synthesis", "Photosynthesis", false)]
+    [InlineData("Photosynthesis process", "Photosynthesis", false)]
+    [InlineData("Plant energy", "Photosynthesis", false)]
+    [InlineData("", "Photosynthesis", false)]
+    public void Evaluate_RespectsStrictRules(string submitted, string expected, bool shouldBeCorrect)
+    {
+        var result = _evaluator.Evaluate(submitted, expected);
+
+        Assert.Equal(shouldBeCorrect, result.IsCorrect);
+        Assert.Equal(submitted, result.OriginalSubmitted);
+        Assert.Equal(expected, result.ExpectedAnswer);
+    }
+
+    [Fact]
+    public void Evaluate_IncorrectAnswer_PopulatesCharacterAndWordDiffs()
+    {
+        var result = _evaluator.Evaluate("Photosyntesis", "Photosynthesis");
+
+        Assert.False(result.IsCorrect);
+        Assert.NotEmpty(result.CharacterDiff);
+        Assert.Contains(result.CharacterDiff, d => d.Operation != TeachMeMore.Core.DTOs.DiffOperation.Equal);
+    }
+}
