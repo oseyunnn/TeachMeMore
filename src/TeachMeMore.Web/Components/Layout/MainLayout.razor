@@ -1,0 +1,50 @@
+﻿@inherits LayoutComponentBase
+
+<div class="flex min-h-screen bg-rose-blush text-text-main">
+    @if (_mobileMenuOpen)
+    {
+        <div class="fixed inset-0 z-30 bg-text-main/25 backdrop-blur-[1px] lg:hidden"
+             @onclick="CloseMobileMenu"
+             aria-hidden="true"></div>
+    }
+
+    <Sidebar IsMobileOpen="_mobileMenuOpen" OnCloseMobile="CloseMobileMenu" />
+
+    <div class="flex min-w-0 flex-1 flex-col">
+        <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border-subtle bg-surface-white/90 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
+            <div class="flex items-center gap-3">
+                <button type="button"
+                        class="rounded-lg p-2 text-text-secondary hover:bg-rose-pale hover:text-text-main lg:hidden"
+                        aria-label="Open navigation"
+                        @onclick="OpenMobileMenu">
+                    <LucideIcon Name="menu" CssClass="h-5 w-5" />
+                </button>
+                <span class="text-sm font-medium text-text-secondary">
+                    Turn your notes into knowledge that lasts.
+                </span>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <a href="/notes" class="tmm-btn-secondary hidden sm:inline-flex">
+                    <LucideIcon Name="file-text" CssClass="h-4 w-4" />
+                    <span>New Notes</span>
+                </a>
+                <a href="/study" class="tmm-btn-primary">
+                    <LucideIcon Name="book-open" CssClass="h-4 w-4" />
+                    <span>Study</span>
+                </a>
+            </div>
+        </header>
+
+        <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+            @Body
+        </main>
+    </div>
+</div>
+
+@code {
+    private bool _mobileMenuOpen;
+
+    private void OpenMobileMenu() => _mobileMenuOpen = true;
+    private void CloseMobileMenu() => _mobileMenuOpen = false;
+}
