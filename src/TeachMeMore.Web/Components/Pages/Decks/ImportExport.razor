@@ -1,0 +1,207 @@
+@page "/import-export"
+@attribute [Authorize]
+@using System.Text
+@inject IDeckRepository DeckRepository
+@inject IFlashcardRepository FlashcardRepository
+@inject IDeckImportExportService ImportExportService
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+@inject IJSRuntime JS
+
+<PageTitle>Import &amp; Export — TeachMeMore</PageTitle>
+
+<div class="tmm-animate-in space-y-6">
+    <div>
+        <h1>Import &amp; Export</h1>
+        <p class="mt-1 text-sm text-text-secondary">
+            Back up or restore decks using TeachMeMore's versioned JSON format (<code>schemaVersion: "1.0"</code>).
+        </p>
+    </div>
+
+    <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
+    <AlertBanner Variant="AlertBanner.AlertVariant.Success" Message="@_successMessage" />
+
+    <div class="grid gap-6 lg:grid-cols-2">
+        <section class="tmm-card space-y-4">
+            <h2>Export Deck to JSON</h2>
+            <p class="text-sm text-text-secondary">Select a deck to download its flashcards as a structured JSON file.</p>
+
+            <div>
+                <label for="export-deck" class="mb-1.5 block text-sm font-medium text-text-main">Choose deck</label>
+                <select id="export-deck" class="tmm-input" @bind="_selectedExportDeckId">
+                    <option value="">-- Select a deck --</option>
+                    @foreach (var d in _decks)
+                    {
+                        <option value="@d.Id">@d.Title (@d.CardCount cards)</option>
+                    }
+                </select>
+            </div>
+
+            <button type="button"
+                    class="tmm-btn-primary"
+                    disabled="@(string.IsNullOrWhiteSpace(_selectedExportDeckId) || _isExporting)"
+                    @onclick="ExportDeckAsync">
+                <LucideIcon Name="download" CssClass="h-4 w-4" />
+                <span>@(_isExporting ? "Exporting..." : "Download JSON")</span>
+            </button>
+        </section>
+
+        <section class="tmm-card space-y-4">
+            <h2>Import Deck from JSON</h2>
+            <p class="text-sm text-text-secondary">Upload a <code>.json</code> deck file. Contents are validated before saving.</p>
+
+            <div>
+                <InputFile OnChange="HandleFileSelectedAsync" accept=".json,application/json" class="tmm-input cursor-pointer" />
+            </div>
+
+            @if (_parsedImport is not null)
+            {
+                <div class="rounded-xl border border-border-subtle bg-rose-blush/60 p-4 space-y-2">
+                    <p class="text-sm font-semibold text-text-main">@_parsedImport.Deck.Title</p>
+                    @if (!string.IsNullOrWhiteSpace(_parsedImport.Deck.Description))
+                    {
+                        <p class="text-xs text-text-secondary">@_parsedImport.Deck.Description</p>
+                    }
+                    <p class="text-xs font-medium text-rose-deep">
+                        @_parsedImport.Deck.Flashcards.Count validated flashcard(s) ready to import (Schema v@_parsedImport.SchemaVersion).
+                    </p>
+                </div>
+
+                <button type="button" class="tmm-btn-primary" @onclick="ConfirmImportAsync" disabled="@_isImporting">
+                    <LucideIcon Name="upload" CssClass="h-4 w-4" />
+                    <span>@(_isImporting ? "Importing..." : "Import Deck into Library")</span>
+                </button>
+            }
+        </section>
+    </div>
+</div>
+
+@code {
+    private List<DeckDto> _decks = [];
+    private string _selectedExportDeckId = string.Empty;
+    private DeckExportDocument? _parsedImport;
+    private bool _isExporting;
+    private bool _isImporting;
+    private string? _errorMessage;
+    private string? _successMessage;
+
+    protected override async Task OnInitializedAsync() => await LoadDecksAsync();
+
+    private async Task LoadDecksAsync()
+    {
+        var session = SessionState.CurrentSession;
+        var token = await AuthProvider.GetValidAccessTokenAsync();
+        if (session is not null && !string.IsNullOrWhiteSpace(token))
+        {
+            _decks = (await DeckRepository.GetDecksAsync(session.UserId, token)).ToList();
+        }
+    }
+
+    private async Task ExportDeckAsync()
+    {
+        _errorMessage = null;
+        _successMessage = null;
+
+        if (!Guid.TryParse(_selectedExportDeckId, out var deckId)) return;
+
+        _isExporting = true;
+        try
+        {
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (string.IsNullOrWhiteSpace(token)) return;
+
+            var deck = _decks.FirstOrDefault(d => d.Id == deckId);
+            if (deck is null) return;
+
+            var cards = await FlashcardRepository.GetByDeckAsync(deckId, token);
+            var json = ImportExportService.ExportToJson(deck, cards);
+
+            var safeName = string.Concat(deck.Title.Select(c => char.IsLetterOrDigit(c) ? c : '-')).Trim('-').ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(safeName)) safeName = "deck";
+
+            var base64 = Convert.ToBase64String(Encoding.UTF8.GetBytes(json));
+            await JS.InvokeVoidAsync("eval",
+                $"const a=document.createElement('a');a.href='data:application/json;base64,{base64}';a.download='{safeName}.teachmemore.json';a.click();");
+
+            _successMessage = $"Exported '{deck.Title}' ({cards.Count} cards).";
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Export failed: {ex.Message}";
+        }
+        finally
+        {
+            _isExporting = false;
+        }
+    }
+
+    private async Task HandleFileSelectedAsync(InputFileChangeEventArgs e)
+    {
+        _errorMessage = null;
+        _successMessage = null;
+        _parsedImport = null;
+
+        try
+        {
+            using var stream = e.File.OpenReadStream(maxAllowedSize: 2 * 1024 * 1024);
+            using var reader = new StreamReader(stream, Encoding.UTF8);
+            var content = await reader.ReadToEndAsync();
+
+            var (isValid, error, doc) = ImportExportService.ParseAndValidateImport(content);
+            if (!isValid || doc is null)
+            {
+                _errorMessage = error ?? "Invalid JSON deck file.";
+                return;
+            }
+
+            _parsedImport = doc;
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to read file: {ex.Message}";
+        }
+    }
+
+    private async Task ConfirmImportAsync()
+    {
+        if (_parsedImport is null) return;
+
+        _isImporting = true;
+        _errorMessage = null;
+        _successMessage = null;
+
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is null || string.IsNullOrWhiteSpace(token)) return;
+
+            var createdDeck = await DeckRepository.CreateDeckAsync(
+                session.UserId,
+                new SaveDeckRequest(_parsedImport.Deck.Title, _parsedImport.Deck.Description),
+                token);
+
+            if (createdDeck is null)
+            {
+                _errorMessage = "Unable to create imported deck in Supabase.";
+                return;
+            }
+
+            var cardRequests = _parsedImport.Deck.Flashcards
+                .Select(c => new SaveFlashcardRequest(c.Question, c.Answer, CardSource.Imported));
+
+            var savedCards = await FlashcardRepository.CreateBatchAsync(createdDeck.Id, cardRequests, token);
+            _successMessage = $"Imported '{createdDeck.Title}' with {savedCards.Count} flashcard(s).";
+            _parsedImport = null;
+            await LoadDecksAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Import failed: {ex.Message}";
+        }
+        finally
+        {
+            _isImporting = false;
+        }
+    }
+}

@@ -1,0 +1,120 @@
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+@inject NavigationManager Navigation
+
+<aside class="@GetSidebarClasses()">
+    <div class="flex items-center justify-between border-b border-border-subtle px-5 py-5">
+        <a href="/" class="flex items-center gap-2.5" @onclick="CloseMobile">
+            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-primary text-white">
+                <LucideIcon Name="book-open" CssClass="h-4 w-4" />
+            </span>
+            <div>
+                <p class="text-base font-semibold leading-none text-text-main">TeachMeMore</p>
+                <p class="mt-1 text-[11px] text-text-secondary">Study Companion</p>
+            </div>
+        </a>
+        <button type="button"
+                class="rounded-lg p-1.5 text-text-secondary hover:bg-rose-pale hover:text-text-main lg:hidden"
+                aria-label="Close navigation"
+                @onclick="CloseMobile">
+            <LucideIcon Name="x" CssClass="h-5 w-5" />
+        </button>
+    </div>
+
+    <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Primary">
+        <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Learn</p>
+        <NavLink href="/" Match="NavLinkMatch.All" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+            <LucideIcon Name="layout-dashboard" CssClass="h-4 w-4 shrink-0" />
+            <span>Dashboard</span>
+        </NavLink>
+        <NavLink href="/decks" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+            <LucideIcon Name="layers" CssClass="h-4 w-4 shrink-0" />
+            <span>Deck Library</span>
+        </NavLink>
+        <NavLink href="/notes" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+            <LucideIcon Name="file-text" CssClass="h-4 w-4 shrink-0" />
+            <span>Notes to Cards</span>
+        </NavLink>
+        <NavLink href="/study" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+            <LucideIcon Name="book-open" CssClass="h-4 w-4 shrink-0" />
+            <span>Study Session</span>
+        </NavLink>
+
+        <p class="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Review &amp; Insights</p>
+        <NavLink href="/alerts" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+            <LucideIcon Name="bell" CssClass="h-4 w-4 shrink-0" />
+            <span>Forgetting Alerts</span>
+        </NavLink>
+        <NavLink href="/mistakes" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+            <LucideIcon Name="rotate-ccw" CssClass="h-4 w-4 shrink-0" />
+            <span>Mistake Review</span>
+        </NavLink>
+        <NavLink href="/analytics" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+            <LucideIcon Name="bar-chart-3" CssClass="h-4 w-4 shrink-0" />
+            <span>Progress Analytics</span>
+        </NavLink>
+        <NavLink href="/import-export" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+            <LucideIcon Name="folder-sync" CssClass="h-4 w-4 shrink-0" />
+            <span>Import &amp; Export</span>
+        </NavLink>
+
+        <p class="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Account</p>
+        <NavLink href="/profile" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+            <LucideIcon Name="user" CssClass="h-4 w-4 shrink-0" />
+            <span>Profile</span>
+        </NavLink>
+        <NavLink href="/settings" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+            <LucideIcon Name="settings" CssClass="h-4 w-4 shrink-0" />
+            <span>Settings</span>
+        </NavLink>
+    </nav>
+
+    <div class="border-t border-border-subtle p-4">
+        @if (SessionState.CurrentSession is { } session)
+        {
+            <div class="mb-3 rounded-xl bg-rose-blush px-3 py-2.5">
+                <p class="truncate text-xs font-medium text-text-main">
+                    @(string.IsNullOrWhiteSpace(session.FullName) ? "Student" : session.FullName)
+                </p>
+                <p class="truncate text-[11px] text-text-secondary">@session.Email</p>
+            </div>
+        }
+        <button type="button"
+                class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-rose-pale hover:text-rose-deep"
+                @onclick="HandleSignOutAsync">
+            <LucideIcon Name="log-out" CssClass="h-4 w-4 shrink-0" />
+            <span>Sign out</span>
+        </button>
+    </div>
+</aside>
+
+@code {
+    private const string NavItemClass =
+        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-rose-pale/60 hover:text-text-main";
+
+    private const string NavActiveClass =
+        "!bg-rose-pale !text-rose-deep font-semibold";
+
+    [Parameter]
+    public bool IsMobileOpen { get; set; }
+
+    [Parameter]
+    public EventCallback OnCloseMobile { get; set; }
+
+    private string GetSidebarClasses() =>
+        $"fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border-subtle bg-surface-white transition-transform duration-200 lg:static lg:translate-x-0 {(IsMobileOpen ? "translate-x-0" : "-translate-x-full")}";
+
+    private async Task CloseMobile()
+    {
+        if (IsMobileOpen && OnCloseMobile.HasDelegate)
+        {
+            await OnCloseMobile.InvokeAsync();
+        }
+    }
+
+    private async Task HandleSignOutAsync()
+    {
+        await AuthProvider.SignOutAsync();
+        Navigation.NavigateTo("/login", replace: true);
+    }
+}

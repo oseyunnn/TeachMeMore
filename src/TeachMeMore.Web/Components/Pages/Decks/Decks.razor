@@ -1,0 +1,315 @@
+@page "/decks"
+@attribute [Authorize]
+@using System.ComponentModel.DataAnnotations
+@inject IDeckRepository DeckRepository
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+
+<PageTitle>Deck Library — TeachMeMore</PageTitle>
+
+<div class="tmm-animate-in space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1>Deck Library</h1>
+            <p class="mt-1 text-sm text-text-secondary">Organize your subjects into focused flashcard decks.</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="/notes" class="tmm-btn-secondary">
+                <LucideIcon Name="file-text" CssClass="h-4 w-4" />
+                <span>From Notes</span>
+            </a>
+            <button type="button" class="tmm-btn-primary" @onclick="OpenCreateForm">
+                <LucideIcon Name="plus" CssClass="h-4 w-4" />
+                <span>Create Deck</span>
+            </button>
+        </div>
+    </div>
+
+    <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
+    <AlertBanner Variant="AlertBanner.AlertVariant.Success" Message="@_successMessage" />
+
+    @if (_showForm)
+    {
+        <div class="tmm-card tmm-animate-in border-rose-primary/40">
+            <div class="mb-4 flex items-center justify-between">
+                <h2>@(_editingDeckId.HasValue ? "Edit Deck" : "Create New Deck")</h2>
+                <button type="button" class="rounded-lg p-1.5 text-text-secondary hover:bg-rose-pale hover:text-text-main" @onclick="CloseForm" aria-label="Close form">
+                    <LucideIcon Name="x" CssClass="h-4 w-4" />
+                </button>
+            </div>
+
+            <EditForm Model="_formModel" OnValidSubmit="HandleSaveDeckAsync" FormName="DeckForm" class="space-y-4">
+                <DataAnnotationsValidator />
+
+                <div>
+                    <label for="deck-title" class="mb-1.5 block text-sm font-medium text-text-main">Deck title</label>
+                    <InputText id="deck-title" class="tmm-input" placeholder="e.g., Biology: Cellular Processes" @bind-Value="_formModel.Title" />
+                    <ValidationMessage For="@(() => _formModel.Title)" class="mt-1 text-xs text-status-error" />
+                </div>
+
+                <div>
+                    <label for="deck-desc" class="mb-1.5 block text-sm font-medium text-text-main">Description (optional)</label>
+                    <InputTextArea id="deck-desc" rows="2" class="tmm-input" placeholder="Key concepts, chapters, or exam scope..." @bind-Value="_formModel.Description" />
+                </div>
+
+                <div class="flex justify-end gap-2">
+                    <button type="button" class="tmm-btn-secondary" @onclick="CloseForm">Cancel</button>
+                    <button type="submit" class="tmm-btn-primary" disabled="@_isSaving">
+                        @(_isSaving ? "Saving..." : (_editingDeckId.HasValue ? "Update Deck" : "Create Deck"))
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    }
+
+    @if (_isLoading)
+    {
+        <div class="tmm-card">
+            <LoadingSpinner Label="Loading your decks..." />
+        </div>
+    }
+    else if (_decks.Count == 0)
+    {
+        <EmptyState Icon="layers"
+                    Title="No decks yet"
+                    Description="Create your first flashcard deck or generate cards directly from your study notes.">
+            <button type="button" class="tmm-btn-primary" @onclick="OpenCreateForm">
+                <LucideIcon Name="plus" CssClass="h-4 w-4" />
+                <span>Create First Deck</span>
+            </button>
+        </EmptyState>
+    }
+    else
+    {
+        <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+            @foreach (var deck in _decks)
+            {
+                var masteryPct = deck.CardCount > 0 ? Math.Round(deck.MasteredCount * 100.0 / deck.CardCount, 0) : 0;
+                <article class="tmm-card-interactive flex flex-col justify-between gap-5">
+                    <div>
+                        <div class="flex items-start justify-between gap-2">
+                            <a href="@($"/decks/{deck.Id}")" class="text-base font-semibold text-text-main hover:text-rose-deep transition-colors">
+                                @deck.Title
+                            </a>
+                            <div class="flex items-center gap-1">
+                                <button type="button"
+                                        class="rounded-lg p-1.5 text-text-secondary transition-colors hover:bg-rose-pale hover:text-rose-deep"
+                                        title="Edit deck"
+                                        @onclick="() => OpenEditForm(deck)">
+                                    <LucideIcon Name="edit" CssClass="h-4 w-4" />
+                                </button>
+                                <button type="button"
+                                        class="rounded-lg p-1.5 text-text-secondary transition-colors hover:bg-rose-pale hover:text-status-error"
+                                        title="Delete deck"
+                                        @onclick="() => _confirmDeleteId = deck.Id">
+                                    <LucideIcon Name="trash" CssClass="h-4 w-4" />
+                                </button>
+                            </div>
+                        </div>
+
+                        @if (!string.IsNullOrWhiteSpace(deck.Description))
+                        {
+                            <p class="mt-1.5 line-clamp-2 text-sm text-text-secondary">@deck.Description</p>
+                        }
+
+                        <div class="mt-4 flex flex-wrap gap-2">
+                            <span class="tmm-badge bg-rose-blush text-text-main">@deck.CardCount cards</span>
+                            @if (deck.DueCount > 0)
+                            {
+                                <span class="tmm-badge bg-cream-warm text-status-warning">@deck.DueCount due</span>
+                            }
+                            <span class="tmm-badge bg-lavender-soft text-text-main">@deck.MasteredCount mastered</span>
+                        </div>
+
+                        <div class="mt-4">
+                            <div class="mb-1 flex items-center justify-between text-xs text-text-secondary">
+                                <span>Mastery</span>
+                                <span>@masteryPct%</span>
+                            </div>
+                            <div class="tmm-progress-track">
+                                <div class="tmm-progress-fill" style="width: @(masteryPct)%"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    @if (_confirmDeleteId == deck.Id)
+                    {
+                        <div class="flex items-center justify-between rounded-xl border border-status-error/30 bg-rose-pale px-3 py-2 text-xs">
+                            <span class="font-medium text-text-main">Delete deck and all cards?</span>
+                            <div class="flex gap-1.5">
+                                <button type="button" class="tmm-btn-secondary !px-2.5 !py-1 text-xs" @onclick="() => _confirmDeleteId = null">Cancel</button>
+                                <button type="button" class="tmm-btn-danger" @onclick="() => HandleDeleteAsync(deck.Id)">Delete</button>
+                            </div>
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="flex items-center gap-2 border-t border-border-subtle pt-4">
+                            <a href="@($"/decks/{deck.Id}")" class="tmm-btn-secondary flex-1">
+                                <LucideIcon Name="layers" CssClass="h-4 w-4" />
+                                <span>Cards</span>
+                            </a>
+                            <a href="@($"/study/{deck.Id}")" class="tmm-btn-primary flex-1">
+                                <LucideIcon Name="play" CssClass="h-4 w-4" />
+                                <span>Study</span>
+                            </a>
+                        </div>
+                    }
+                </article>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    private List<DeckDto> _decks = [];
+    private bool _isLoading = true;
+    private bool _showForm;
+    private bool _isSaving;
+    private Guid? _editingDeckId;
+    private Guid? _confirmDeleteId;
+    private string? _errorMessage;
+    private string? _successMessage;
+    private DeckFormModel _formModel = new();
+
+    protected override async Task OnInitializedAsync() => await LoadDecksAsync();
+
+    private async Task LoadDecksAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is null || string.IsNullOrWhiteSpace(token))
+            {
+                _isLoading = false;
+                return;
+            }
+
+            _decks = (await DeckRepository.GetDecksAsync(session.UserId, token)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to load decks: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void OpenCreateForm()
+    {
+        _editingDeckId = null;
+        _formModel = new DeckFormModel();
+        _showForm = true;
+        _successMessage = null;
+        _errorMessage = null;
+    }
+
+    private void OpenEditForm(DeckDto deck)
+    {
+        _editingDeckId = deck.Id;
+        _formModel = new DeckFormModel { Title = deck.Title, Description = deck.Description };
+        _showForm = true;
+        _successMessage = null;
+        _errorMessage = null;
+    }
+
+    private void CloseForm()
+    {
+        _showForm = false;
+        _editingDeckId = null;
+    }
+
+    private async Task HandleSaveDeckAsync()
+    {
+        _isSaving = true;
+        _errorMessage = null;
+        _successMessage = null;
+
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is null || string.IsNullOrWhiteSpace(token))
+            {
+                _errorMessage = "Your session has expired. Please sign in again.";
+                return;
+            }
+
+            var req = new SaveDeckRequest(_formModel.Title, _formModel.Description);
+            if (_editingDeckId.HasValue)
+            {
+                var updated = await DeckRepository.UpdateDeckAsync(_editingDeckId.Value, req, token);
+                if (updated is null)
+                {
+                    _errorMessage = "Could not update deck. Verify your Supabase connection.";
+                    return;
+                }
+                _successMessage = "Deck updated.";
+            }
+            else
+            {
+                var created = await DeckRepository.CreateDeckAsync(session.UserId, req, token);
+                if (created is null)
+                {
+                    _errorMessage = "Could not create deck. Verify your Supabase connection and RLS policies.";
+                    return;
+                }
+                _successMessage = "Deck created.";
+            }
+
+            CloseForm();
+            await LoadDecksAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error saving deck: {ex.Message}";
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task HandleDeleteAsync(Guid deckId)
+    {
+        _confirmDeleteId = null;
+        _errorMessage = null;
+        _successMessage = null;
+
+        try
+        {
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (string.IsNullOrWhiteSpace(token)) return;
+
+            var deleted = await DeckRepository.DeleteDeckAsync(deckId, token);
+            if (!deleted)
+            {
+                _errorMessage = "Unable to delete deck.";
+                return;
+            }
+
+            _successMessage = "Deck deleted.";
+            await LoadDecksAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error deleting deck: {ex.Message}";
+        }
+    }
+
+    private sealed class DeckFormModel
+    {
+        [Required(ErrorMessage = "Deck title is required.")]
+        [StringLength(200, ErrorMessage = "Title must be 200 characters or fewer.")]
+        public string Title { get; set; } = string.Empty;
+
+        [StringLength(1000, ErrorMessage = "Description must be 1000 characters or fewer.")]
+        public string? Description { get; set; }
+    }
+}

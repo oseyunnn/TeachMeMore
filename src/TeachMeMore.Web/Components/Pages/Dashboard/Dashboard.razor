@@ -1,0 +1,183 @@
+@page "/"
+@attribute [Authorize]
+@inject IStudyRepository StudyRepository
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+
+<PageTitle>Dashboard — TeachMeMore</PageTitle>
+
+<div class="tmm-animate-in space-y-8">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <h1>Welcome back@(string.IsNullOrWhiteSpace(DisplayName) ? "" : $", {DisplayName}")</h1>
+            <p class="mt-1 text-sm text-text-secondary">
+                Here is your live study progress, spaced-repetition queue, and accuracy trend.
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="/notes" class="tmm-btn-secondary">
+                <LucideIcon Name="file-text" CssClass="h-4 w-4" />
+                <span>Notes to Cards</span>
+            </a>
+            <a href="/study" class="tmm-btn-primary">
+                <LucideIcon Name="play" CssClass="h-4 w-4" />
+                <span>Study Due (@_analytics.CardsDue)</span>
+            </a>
+        </div>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="tmm-card">
+            <LoadingSpinner Label="Loading your study metrics..." />
+        </div>
+    }
+    else
+    {
+        <section aria-label="Learning summary" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+            <StatCard Label="Total Cards"
+                      Value="@_analytics.TotalCards.ToString()"
+                      Hint="@($"{_analytics.CardsBeingLearned} being learned")"
+                      Icon="layers"
+                      IconBgClass="bg-rose-pale" />
+            <StatCard Label="Cards Learned"
+                      Value="@_analytics.CardsLearned.ToString()"
+                      Hint="Mastered via SM-2"
+                      Icon="check-circle"
+                      IconBgClass="bg-lavender-soft" />
+            <StatCard Label="Due Today"
+                      Value="@_analytics.CardsDue.ToString()"
+                      Hint="Ready for review"
+                      Icon="clock"
+                      IconBgClass="bg-cream-warm" />
+            <StatCard Label="Daily Streak"
+                      Value="@($"{_analytics.DailyStreak} day(s)")"
+                      Hint="@($"{_analytics.OverallAccuracy}% overall accuracy")"
+                      Icon="flame"
+                      IconBgClass="bg-rose-pale" />
+        </section>
+
+        <div class="grid gap-6 lg:grid-cols-3">
+            <section class="tmm-card lg:col-span-2">
+                <div class="mb-4 flex items-center justify-between">
+                    <div>
+                        <h2>Accuracy Over Time</h2>
+                        <p class="text-xs text-text-secondary">Calculated from your completed review attempts.</p>
+                    </div>
+                    <a href="/analytics" class="inline-flex items-center gap-1 text-xs font-medium text-rose-deep hover:underline">
+                        <span>Full analytics</span>
+                        <LucideIcon Name="arrow-right" CssClass="h-3.5 w-3.5" />
+                    </a>
+                </div>
+
+                <ReactIsland ComponentName="AccuracyTrendChart" Props="_chartProps" />
+            </section>
+
+            <section class="tmm-card flex flex-col justify-between space-y-4">
+                <div>
+                    <h2>Quick Actions</h2>
+                    <p class="mt-1 text-sm text-text-secondary">
+                        Jump straight into studying, note conversion, or mistake review.
+                    </p>
+
+                    <div class="mt-4 space-y-2.5">
+                        <a href="/decks" class="flex items-center justify-between rounded-xl border border-border-subtle bg-rose-blush/50 px-4 py-3 text-sm font-medium text-text-main transition-all hover:-translate-y-0.5 hover:bg-rose-pale">
+                            <span class="flex items-center gap-3">
+                                <LucideIcon Name="layers" CssClass="h-4 w-4 text-rose-deep" />
+                                <span>Deck Library</span>
+                            </span>
+                            <LucideIcon Name="arrow-right" CssClass="h-4 w-4 text-text-secondary" />
+                        </a>
+                        <a href="/notes" class="flex items-center justify-between rounded-xl border border-border-subtle bg-rose-blush/50 px-4 py-3 text-sm font-medium text-text-main transition-all hover:-translate-y-0.5 hover:bg-rose-pale">
+                            <span class="flex items-center gap-3">
+                                <LucideIcon Name="file-text" CssClass="h-4 w-4 text-rose-deep" />
+                                <span>Generate from Notes</span>
+                            </span>
+                            <LucideIcon Name="arrow-right" CssClass="h-4 w-4 text-text-secondary" />
+                        </a>
+                        <a href="/alerts" class="flex items-center justify-between rounded-xl border border-border-subtle bg-rose-blush/50 px-4 py-3 text-sm font-medium text-text-main transition-all hover:-translate-y-0.5 hover:bg-rose-pale">
+                            <span class="flex items-center gap-3">
+                                <LucideIcon Name="bell" CssClass="h-4 w-4 text-rose-deep" />
+                                <span>Forgetting Alerts</span>
+                            </span>
+                            <LucideIcon Name="arrow-right" CssClass="h-4 w-4 text-text-secondary" />
+                        </a>
+                        <a href="/mistakes" class="flex items-center justify-between rounded-xl border border-border-subtle bg-rose-blush/50 px-4 py-3 text-sm font-medium text-text-main transition-all hover:-translate-y-0.5 hover:bg-rose-pale">
+                            <span class="flex items-center gap-3">
+                                <LucideIcon Name="rotate-ccw" CssClass="h-4 w-4 text-rose-deep" />
+                                <span>Mistake Review (@_analytics.FrequentlyMissedCards.Count)</span>
+                            </span>
+                            <LucideIcon Name="arrow-right" CssClass="h-4 w-4 text-text-secondary" />
+                        </a>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        @if (_analytics.RecentSessions.Count > 0)
+        {
+            <section class="tmm-card space-y-4">
+                <h2>Recent Study Sessions</h2>
+                <div class="divide-y divide-border-subtle">
+                    @foreach (var s in _analytics.RecentSessions.Take(5))
+                    {
+                        <div class="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+                            <div>
+                                <p class="font-medium text-text-main">@s.DeckTitle</p>
+                                <p class="text-xs text-text-secondary">@s.StartedAt.ToLocalTime().ToString("g")</p>
+                            </div>
+                            <div class="flex items-center gap-3 text-xs">
+                                <span class="tmm-badge bg-status-success/15 text-status-success">@s.CorrectAnswers correct</span>
+                                <span class="tmm-badge bg-rose-pale text-status-error">@s.IncorrectAnswers missed</span>
+                            </div>
+                        </div>
+                    }
+                </div>
+            </section>
+        }
+    }
+</div>
+
+@code {
+    private string? DisplayName => SessionState.CurrentSession?.FullName;
+    private bool _isLoading = true;
+    private DashboardAnalyticsDto _analytics = new(
+        0, 0, 0, 0, 0, 0, 0,
+        Array.Empty<AccuracyTrendPoint>(),
+        Array.Empty<DeckProgressSummary>(),
+        Array.Empty<RecentSessionSummary>(),
+        Array.Empty<MistakeRecordDto>());
+
+    private object _chartProps = new
+    {
+        data = Array.Empty<object>(),
+        emptyMessage = "Complete a study session to see your real accuracy trend."
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is not null && !string.IsNullOrWhiteSpace(token))
+            {
+                _analytics = await StudyRepository.GetDashboardAnalyticsAsync(session.UserId, token);
+                _chartProps = new
+                {
+                    data = _analytics.AccuracyOverTime.Select(p => new
+                    {
+                        date = p.Date,
+                        accuracy = p.Accuracy,
+                        reviewedCount = p.ReviewedCount
+                    }).ToArray(),
+                    emptyMessage = "Complete a study session to see your real accuracy trend."
+                };
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

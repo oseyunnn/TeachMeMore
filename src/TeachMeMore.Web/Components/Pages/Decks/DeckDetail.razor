@@ -1,0 +1,261 @@
+@page "/decks/{DeckId:guid}"
+@attribute [Authorize]
+@using System.ComponentModel.DataAnnotations
+@inject IDeckRepository DeckRepository
+@inject IFlashcardRepository FlashcardRepository
+@inject SupabaseAuthenticationStateProvider AuthProvider
+
+<PageTitle>@(_deck?.Title ?? "Deck") — TeachMeMore</PageTitle>
+
+<div class="tmm-animate-in space-y-6">
+    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+            <a href="/decks" class="text-xs font-medium text-rose-deep hover:underline">Back to Deck Library</a>
+            <h1 class="mt-1">@(_deck?.Title ?? "Flashcards")</h1>
+            @if (!string.IsNullOrWhiteSpace(_deck?.Description))
+            {
+                <p class="mt-1 text-sm text-text-secondary">@_deck.Description</p>
+            }
+        </div>
+        <div class="flex flex-wrap gap-2">
+            <a href="@($"/study/{DeckId}")" class="tmm-btn-secondary">
+                <LucideIcon Name="play" CssClass="h-4 w-4" />
+                <span>Study Deck</span>
+            </a>
+            <button type="button" class="tmm-btn-primary" @onclick="OpenAddCard">
+                <LucideIcon Name="plus" CssClass="h-4 w-4" />
+                <span>Add Flashcard</span>
+            </button>
+        </div>
+    </div>
+
+    <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
+    <AlertBanner Variant="AlertBanner.AlertVariant.Success" Message="@_successMessage" />
+
+    @if (_showCardForm)
+    {
+        <div class="tmm-card tmm-animate-in border-rose-primary/40">
+            <div class="mb-4 flex items-center justify-between">
+                <h2>@(_editingCardId.HasValue ? "Edit Flashcard" : "New Flashcard")</h2>
+                <button type="button" class="rounded-lg p-1.5 text-text-secondary hover:bg-rose-pale" @onclick="CloseCardForm" aria-label="Close">
+                    <LucideIcon Name="x" CssClass="h-4 w-4" />
+                </button>
+            </div>
+
+            <EditForm Model="_cardForm" OnValidSubmit="HandleSaveCardAsync" FormName="FlashcardForm" class="space-y-4">
+                <DataAnnotationsValidator />
+
+                <div>
+                    <label for="card-question" class="mb-1.5 block text-sm font-medium text-text-main">Question</label>
+                    <InputTextArea id="card-question" rows="2" class="tmm-input" placeholder="e.g., What process converts light energy into chemical energy?" @bind-Value="_cardForm.Question" />
+                    <ValidationMessage For="@(() => _cardForm.Question)" class="mt-1 text-xs text-status-error" />
+                </div>
+
+                <div>
+                    <label for="card-answer" class="mb-1.5 block text-sm font-medium text-text-main">Expected Answer (strictly checked)</label>
+                    <InputTextArea id="card-answer" rows="2" class="tmm-input" placeholder="e.g., Photosynthesis" @bind-Value="_cardForm.Answer" />
+                    <ValidationMessage For="@(() => _cardForm.Answer)" class="mt-1 text-xs text-status-error" />
+                </div>
+
+                <div class="flex justify-end gap-2">
+                    <button type="button" class="tmm-btn-secondary" @onclick="CloseCardForm">Cancel</button>
+                    <button type="submit" class="tmm-btn-primary" disabled="@_isSaving">
+                        @(_isSaving ? "Saving..." : (_editingCardId.HasValue ? "Update Card" : "Save Card"))
+                    </button>
+                </div>
+            </EditForm>
+        </div>
+    }
+
+    @if (_isLoading)
+    {
+        <div class="tmm-card">
+            <LoadingSpinner Label="Loading flashcards..." />
+        </div>
+    }
+    else if (_cards.Count == 0)
+    {
+        <EmptyState Icon="layers"
+                    Title="This deck has no flashcards yet"
+                    Description="Add flashcards manually or generate them from your study notes.">
+            <div class="flex gap-2">
+                <a href="/notes" class="tmm-btn-secondary">Generate from Notes</a>
+                <button type="button" class="tmm-btn-primary" @onclick="OpenAddCard">Add Flashcard</button>
+            </div>
+        </EmptyState>
+    }
+    else
+    {
+        <div class="space-y-3">
+            @foreach (var card in _cards)
+            {
+                <div class="tmm-card-interactive flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                    <div class="min-w-0 flex-1 space-y-2">
+                        <div class="flex items-center gap-2">
+                            <span class="tmm-badge bg-lavender-soft text-text-main">@card.CardSource</span>
+                        </div>
+                        <p class="text-sm font-semibold text-text-main">@card.Question</p>
+                        <p class="rounded-lg bg-rose-blush px-3 py-2 text-sm text-text-main">
+                            <span class="font-medium text-text-secondary">Answer: </span>@card.Answer
+                        </p>
+                    </div>
+                    <div class="flex shrink-0 items-center gap-1.5">
+                        <button type="button" class="tmm-btn-secondary !px-3 !py-1.5 text-xs" @onclick="() => OpenEditCard(card)">
+                            <LucideIcon Name="edit" CssClass="h-3.5 w-3.5" />
+                            <span>Edit</span>
+                        </button>
+                        <button type="button" class="tmm-btn-danger" @onclick="() => HandleDeleteCardAsync(card.Id)">
+                            <LucideIcon Name="trash" CssClass="h-3.5 w-3.5" />
+                            <span>Delete</span>
+                        </button>
+                    </div>
+                </div>
+            }
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public Guid DeckId { get; set; }
+
+    private DeckDto? _deck;
+    private List<FlashcardDto> _cards = [];
+    private bool _isLoading = true;
+    private bool _showCardForm;
+    private bool _isSaving;
+    private Guid? _editingCardId;
+    private string? _errorMessage;
+    private string? _successMessage;
+    private CardFormModel _cardForm = new();
+
+    protected override async Task OnParametersSetAsync() => await LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        _isLoading = true;
+        _errorMessage = null;
+
+        try
+        {
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (string.IsNullOrWhiteSpace(token)) return;
+
+            _deck = await DeckRepository.GetDeckAsync(DeckId, token);
+            _cards = (await FlashcardRepository.GetByDeckAsync(DeckId, token)).ToList();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to load deck: {ex.Message}";
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+
+    private void OpenAddCard()
+    {
+        _editingCardId = null;
+        _cardForm = new CardFormModel();
+        _showCardForm = true;
+        _errorMessage = null;
+        _successMessage = null;
+    }
+
+    private void OpenEditCard(FlashcardDto card)
+    {
+        _editingCardId = card.Id;
+        _cardForm = new CardFormModel { Question = card.Question, Answer = card.Answer };
+        _showCardForm = true;
+        _errorMessage = null;
+        _successMessage = null;
+    }
+
+    private void CloseCardForm()
+    {
+        _showCardForm = false;
+        _editingCardId = null;
+    }
+
+    private async Task HandleSaveCardAsync()
+    {
+        _isSaving = true;
+        _errorMessage = null;
+        _successMessage = null;
+
+        try
+        {
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (string.IsNullOrWhiteSpace(token)) return;
+
+            var req = new SaveFlashcardRequest(_cardForm.Question, _cardForm.Answer, CardSource.Manual);
+            if (_editingCardId.HasValue)
+            {
+                var updated = await FlashcardRepository.UpdateAsync(_editingCardId.Value, req, token);
+                if (updated is null)
+                {
+                    _errorMessage = "Unable to update flashcard.";
+                    return;
+                }
+                _successMessage = "Flashcard updated.";
+            }
+            else
+            {
+                var created = await FlashcardRepository.CreateAsync(DeckId, req, token);
+                if (created is null)
+                {
+                    _errorMessage = "Unable to create flashcard.";
+                    return;
+                }
+                _successMessage = "Flashcard added.";
+            }
+
+            CloseCardForm();
+            await LoadAsync();
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error saving flashcard: {ex.Message}";
+        }
+        finally
+        {
+            _isSaving = false;
+        }
+    }
+
+    private async Task HandleDeleteCardAsync(Guid cardId)
+    {
+        _errorMessage = null;
+        _successMessage = null;
+
+        try
+        {
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (string.IsNullOrWhiteSpace(token)) return;
+
+            if (await FlashcardRepository.DeleteAsync(cardId, token))
+            {
+                _successMessage = "Flashcard deleted.";
+                await LoadAsync();
+            }
+            else
+            {
+                _errorMessage = "Unable to delete flashcard.";
+            }
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Error deleting flashcard: {ex.Message}";
+        }
+    }
+
+    private sealed class CardFormModel
+    {
+        [Required(ErrorMessage = "Question is required.")]
+        public string Question { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Expected answer is required.")]
+        public string Answer { get; set; } = string.Empty;
+    }
+}

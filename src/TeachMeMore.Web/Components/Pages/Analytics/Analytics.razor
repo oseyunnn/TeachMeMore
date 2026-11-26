@@ -1,0 +1,139 @@
+@page "/analytics"
+@attribute [Authorize]
+@inject IStudyRepository StudyRepository
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject UserSessionState SessionState
+
+<PageTitle>Progress Analytics — TeachMeMore</PageTitle>
+
+<div class="tmm-animate-in space-y-8">
+    <div>
+        <h1>Progress Analytics</h1>
+        <p class="mt-1 text-sm text-text-secondary">
+            Real-time metrics calculated from your flashcards, review states, and study history.
+        </p>
+    </div>
+
+    @if (_isLoading)
+    {
+        <div class="tmm-card">
+            <LoadingSpinner Label="Calculating analytics..." />
+        </div>
+    }
+    else
+    {
+        <div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
+            <StatCard Label="Total Cards" Value="@_analytics.TotalCards.ToString()" Icon="layers" IconBgClass="bg-rose-pale" />
+            <StatCard Label="Learned" Value="@_analytics.CardsLearned.ToString()" Icon="check-circle" IconBgClass="bg-lavender-soft" />
+            <StatCard Label="Being Learned" Value="@_analytics.CardsBeingLearned.ToString()" Icon="book-open" IconBgClass="bg-rose-blush" />
+            <StatCard Label="Due" Value="@_analytics.CardsDue.ToString()" Icon="clock" IconBgClass="bg-cream-warm" />
+            <StatCard Label="Accuracy" Value="@($"{_analytics.OverallAccuracy}%")" Hint="@($"{_analytics.TotalAttempts} total attempts")" Icon="bar-chart-3" IconBgClass="bg-lavender-soft" />
+        </div>
+
+        <section class="tmm-card space-y-4">
+            <div class="flex items-center justify-between">
+                <div>
+                    <h2>Accuracy Over Time</h2>
+                    <p class="text-xs text-text-secondary">Daily percentage of correct answers across your last 14 active study days.</p>
+                </div>
+                <span class="tmm-badge bg-rose-pale text-rose-deep">Streak: @_analytics.DailyStreak day(s)</span>
+            </div>
+            <ReactIsland ComponentName="AccuracyTrendChart" Props="_chartProps" />
+        </section>
+
+        <div class="grid gap-6 lg:grid-cols-2">
+            <section class="tmm-card space-y-4">
+                <h2>Deck-Level Progress</h2>
+                @if (_analytics.DeckProgress.Count == 0)
+                {
+                    <p class="text-sm text-text-secondary">No decks created yet.</p>
+                }
+                else
+                {
+                    <div class="space-y-4">
+                        @foreach (var d in _analytics.DeckProgress)
+                        {
+                            <div class="space-y-1.5">
+                                <div class="flex items-center justify-between text-sm">
+                                    <a href="@($"/decks/{d.DeckId}")" class="font-medium text-text-main hover:text-rose-deep">@d.Title</a>
+                                    <span class="text-xs text-text-secondary">@d.MasteredCards / @d.TotalCards mastered (@d.MasteryPercentage%)</span>
+                                </div>
+                                <div class="tmm-progress-track">
+                                    <div class="tmm-progress-fill" style="width: @(d.MasteryPercentage)%"></div>
+                                </div>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+
+            <section class="tmm-card space-y-4">
+                <h2>Frequently Missed Cards</h2>
+                @if (_analytics.FrequentlyMissedCards.Count == 0)
+                {
+                    <p class="text-sm text-text-secondary">No unresolved recurring mistakes.</p>
+                }
+                else
+                {
+                    <div class="divide-y divide-border-subtle">
+                        @foreach (var m in _analytics.FrequentlyMissedCards)
+                        {
+                            <div class="py-3">
+                                <div class="flex items-center justify-between gap-2">
+                                    <p class="text-sm font-medium text-text-main">@m.Question</p>
+                                    <span class="tmm-badge bg-rose-pale text-status-error">@m.OccurrenceCount misses</span>
+                                </div>
+                                <p class="mt-1 text-xs text-text-secondary">
+                                    @m.DeckTitle &middot; Expected: <strong>@m.ExpectedAnswer</strong>
+                                </p>
+                            </div>
+                        }
+                    </div>
+                }
+            </section>
+        </div>
+    }
+</div>
+
+@code {
+    private bool _isLoading = true;
+    private DashboardAnalyticsDto _analytics = new(
+        0, 0, 0, 0, 0, 0, 0,
+        Array.Empty<AccuracyTrendPoint>(),
+        Array.Empty<DeckProgressSummary>(),
+        Array.Empty<RecentSessionSummary>(),
+        Array.Empty<MistakeRecordDto>());
+
+    private object _chartProps = new
+    {
+        data = Array.Empty<object>(),
+        emptyMessage = "Complete a study session to see your accuracy trend."
+    };
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var session = SessionState.CurrentSession;
+            var token = await AuthProvider.GetValidAccessTokenAsync();
+            if (session is not null && !string.IsNullOrWhiteSpace(token))
+            {
+                _analytics = await StudyRepository.GetDashboardAnalyticsAsync(session.UserId, token);
+                _chartProps = new
+                {
+                    data = _analytics.AccuracyOverTime.Select(p => new
+                    {
+                        date = p.Date,
+                        accuracy = p.Accuracy,
+                        reviewedCount = p.ReviewedCount
+                    }).ToArray(),
+                    emptyMessage = "Complete a study session to see your accuracy trend."
+                };
+            }
+        }
+        finally
+        {
+            _isLoading = false;
+        }
+    }
+}

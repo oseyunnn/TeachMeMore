@@ -1,0 +1,138 @@
+@page "/register"
+@layout AuthLayout
+@attribute [AllowAnonymous]
+@using System.ComponentModel.DataAnnotations
+@inject IAuthService AuthService
+@inject SupabaseAuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Create account — TeachMeMore</PageTitle>
+
+<h1 class="text-xl font-semibold text-text-main">Create your account</h1>
+<p class="mt-1 text-sm text-text-secondary">Start turning your study notes into lasting memory.</p>
+
+<div class="mt-5 space-y-3">
+    <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
+    <AlertBanner Variant="AlertBanner.AlertVariant.Success"
+                 Title="Check your inbox"
+                 Message="@_confirmationMessage" />
+</div>
+
+<EditForm Model="_model" OnValidSubmit="HandleSubmitAsync" FormName="RegisterForm" class="mt-5 space-y-4">
+    <DataAnnotationsValidator />
+
+    <div>
+        <label for="reg-name" class="mb-1.5 block text-sm font-medium text-text-main">Full name</label>
+        <InputText id="reg-name"
+                   class="tmm-input"
+                   placeholder="Alex Rivera"
+                   @bind-Value="_model.FullName" />
+        <ValidationMessage For="@(() => _model.FullName)" class="mt-1 text-xs text-status-error" />
+    </div>
+
+    <div>
+        <label for="reg-email" class="mb-1.5 block text-sm font-medium text-text-main">Email address</label>
+        <InputText id="reg-email"
+                   type="email"
+                   class="tmm-input"
+                   placeholder="you@university.edu"
+                   @bind-Value="_model.Email" />
+        <ValidationMessage For="@(() => _model.Email)" class="mt-1 text-xs text-status-error" />
+    </div>
+
+    <div>
+        <label for="reg-password" class="mb-1.5 block text-sm font-medium text-text-main">Password</label>
+        <InputText id="reg-password"
+                   type="password"
+                   class="tmm-input"
+                   placeholder="Minimum 8 characters"
+                   @bind-Value="_model.Password" />
+        <ValidationMessage For="@(() => _model.Password)" class="mt-1 text-xs text-status-error" />
+    </div>
+
+    <div>
+        <label for="reg-confirm" class="mb-1.5 block text-sm font-medium text-text-main">Confirm password</label>
+        <InputText id="reg-confirm"
+                   type="password"
+                   class="tmm-input"
+                   placeholder="Re-enter your password"
+                   @bind-Value="_model.ConfirmPassword" />
+        <ValidationMessage For="@(() => _model.ConfirmPassword)" class="mt-1 text-xs text-status-error" />
+    </div>
+
+    <button type="submit" class="tmm-btn-primary w-full" disabled="@_isSubmitting">
+        @if (_isSubmitting)
+        {
+            <span>Creating account...</span>
+        }
+        else
+        {
+            <span>Create account</span>
+        }
+    </button>
+</EditForm>
+
+<p class="mt-6 text-center text-sm text-text-secondary">
+    Already have an account?
+    <a href="/login" class="font-medium text-rose-deep hover:underline">Sign in</a>
+</p>
+
+@code {
+    private readonly RegisterModel _model = new();
+    private string? _errorMessage;
+    private string? _confirmationMessage;
+    private bool _isSubmitting;
+
+    private async Task HandleSubmitAsync()
+    {
+        _errorMessage = null;
+        _confirmationMessage = null;
+        _isSubmitting = true;
+
+        try
+        {
+            var result = await AuthService.SignUpAsync(_model.Email, _model.Password, _model.FullName);
+            if (!result.Succeeded)
+            {
+                _errorMessage = result.ErrorMessage ?? "Unable to create account.";
+                return;
+            }
+
+            if (result.RequiresEmailConfirmation || result.Session is null)
+            {
+                _confirmationMessage = "We sent a confirmation link to your email. Confirm your address, then sign in.";
+                return;
+            }
+
+            await AuthProvider.SetSessionAsync(result.Session);
+            Navigation.NavigateTo("/", replace: true);
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Registration failed: {ex.Message}";
+        }
+        finally
+        {
+            _isSubmitting = false;
+        }
+    }
+
+    private sealed class RegisterModel
+    {
+        [Required(ErrorMessage = "Full name is required.")]
+        [StringLength(120, ErrorMessage = "Full name must be 120 characters or fewer.")]
+        public string FullName { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Email is required.")]
+        [EmailAddress(ErrorMessage = "Enter a valid email address.")]
+        public string Email { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Password is required.")]
+        [MinLength(8, ErrorMessage = "Password must be at least 8 characters.")]
+        public string Password { get; set; } = string.Empty;
+
+        [Required(ErrorMessage = "Please confirm your password.")]
+        [Compare(nameof(Password), ErrorMessage = "Passwords do not match.")]
+        public string ConfirmPassword { get; set; } = string.Empty;
+    }
+}
