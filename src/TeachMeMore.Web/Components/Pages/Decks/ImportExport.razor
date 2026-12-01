@@ -8,28 +8,27 @@
 @inject UserSessionState SessionState
 @inject IJSRuntime JS
 
-<PageTitle>Import &amp; Export — TeachMeMore</PageTitle>
+<PageTitle>Deck backup — TeachMeMore</PageTitle>
 
-<div class="tmm-animate-in space-y-6">
+<div class="tmm-animate-in mx-auto max-w-3xl space-y-6">
     <div>
-        <h1>Import &amp; Export</h1>
+        <h1>Deck backup</h1>
         <p class="mt-1 text-sm text-text-secondary">
-            Back up or restore decks using TeachMeMore's versioned JSON format (<code>schemaVersion: "1.0"</code>).
+            A deck is a set of flashcards. Download a copy or restore one from a TeachMeMore backup.
         </p>
     </div>
 
     <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
     <AlertBanner Variant="AlertBanner.AlertVariant.Success" Message="@_successMessage" />
 
-    <div class="grid gap-6 lg:grid-cols-2">
-        <section class="tmm-card space-y-4">
-            <h2>Export Deck to JSON</h2>
-            <p class="text-sm text-text-secondary">Select a deck to download its flashcards as a structured JSON file.</p>
+    <section class="tmm-card space-y-4">
+            <h2>Download a deck backup</h2>
+            <p class="text-sm text-text-secondary">Choose a deck to save its cards as a backup file.</p>
 
             <div>
-                <label for="export-deck" class="mb-1.5 block text-sm font-medium text-text-main">Choose deck</label>
+                <label for="export-deck" class="mb-1.5 block text-sm font-medium text-text-main">Deck to back up</label>
                 <select id="export-deck" class="tmm-input" @bind="_selectedExportDeckId">
-                    <option value="">-- Select a deck --</option>
+                    <option value="">-- Choose a deck --</option>
                     @foreach (var d in _decks)
                     {
                         <option value="@d.Id">@d.Title (@d.CardCount cards)</option>
@@ -42,38 +41,52 @@
                     disabled="@(string.IsNullOrWhiteSpace(_selectedExportDeckId) || _isExporting)"
                     @onclick="ExportDeckAsync">
                 <LucideIcon Name="download" CssClass="h-4 w-4" />
-                <span>@(_isExporting ? "Exporting..." : "Download JSON")</span>
+                <span>@(_isExporting ? "Preparing backup..." : "Download backup")</span>
             </button>
-        </section>
 
-        <section class="tmm-card space-y-4">
-            <h2>Import Deck from JSON</h2>
-            <p class="text-sm text-text-secondary">Upload a <code>.json</code> deck file. Contents are validated before saving.</p>
+            <details class="border-t border-border-subtle pt-4">
+                <summary class="cursor-pointer text-sm font-semibold text-rose-deep">
+                    Restore a deck backup <span class="ml-1 text-xs font-normal text-text-secondary">(advanced)</span>
+                </summary>
+                <div class="mt-3 space-y-4">
+                    <p class="text-sm text-text-secondary">Choose a TeachMeMore backup file (.json) to add its deck and cards to your library.</p>
 
-            <div>
-                <InputFile OnChange="HandleFileSelectedAsync" accept=".json,application/json" class="tmm-input cursor-pointer" />
-            </div>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <InputFile id="backup-file"
+                                   OnChange="HandleFileSelectedAsync"
+                                   accept=".json,application/json"
+                                   class="sr-only" />
+                        <label for="backup-file" class="tmm-btn-secondary cursor-pointer">
+                            <LucideIcon Name="upload" CssClass="h-4 w-4" />
+                            <span>Choose backup file</span>
+                        </label>
+                        @if (!string.IsNullOrWhiteSpace(_selectedBackupFileName))
+                        {
+                            <span class="text-sm text-text-secondary">@_selectedBackupFileName</span>
+                        }
+                    </div>
 
-            @if (_parsedImport is not null)
-            {
-                <div class="rounded-xl border border-border-subtle bg-rose-blush/60 p-4 space-y-2">
-                    <p class="text-sm font-semibold text-text-main">@_parsedImport.Deck.Title</p>
-                    @if (!string.IsNullOrWhiteSpace(_parsedImport.Deck.Description))
+                    @if (_parsedImport is not null)
                     {
-                        <p class="text-xs text-text-secondary">@_parsedImport.Deck.Description</p>
-                    }
-                    <p class="text-xs font-medium text-rose-deep">
-                        @_parsedImport.Deck.Flashcards.Count validated flashcard(s) ready to import (Schema v@_parsedImport.SchemaVersion).
-                    </p>
-                </div>
+                        <div class="space-y-2 rounded-xl border border-border-subtle bg-rose-blush/60 p-4">
+                            <p class="text-sm font-semibold text-text-main">@_parsedImport.Deck.Title</p>
+                            @if (!string.IsNullOrWhiteSpace(_parsedImport.Deck.Description))
+                            {
+                                <p class="text-xs text-text-secondary">@_parsedImport.Deck.Description</p>
+                            }
+                            <p class="text-xs font-medium text-rose-deep">
+                                @_parsedImport.Deck.Flashcards.Count card(s) ready to restore (Schema v@_parsedImport.SchemaVersion).
+                            </p>
+                        </div>
 
-                <button type="button" class="tmm-btn-primary" @onclick="ConfirmImportAsync" disabled="@_isImporting">
-                    <LucideIcon Name="upload" CssClass="h-4 w-4" />
-                    <span>@(_isImporting ? "Importing..." : "Import Deck into Library")</span>
-                </button>
-            }
-        </section>
-    </div>
+                        <button type="button" class="tmm-btn-primary" @onclick="ConfirmImportAsync" disabled="@_isImporting">
+                            <LucideIcon Name="upload" CssClass="h-4 w-4" />
+                            <span>@(_isImporting ? "Restoring..." : "Restore deck to library")</span>
+                        </button>
+                    }
+                </div>
+            </details>
+    </section>
 </div>
 
 @code {
@@ -82,6 +95,7 @@
     private DeckExportDocument? _parsedImport;
     private bool _isExporting;
     private bool _isImporting;
+    private string? _selectedBackupFileName;
     private string? _errorMessage;
     private string? _successMessage;
 
@@ -140,6 +154,7 @@
         _errorMessage = null;
         _successMessage = null;
         _parsedImport = null;
+        _selectedBackupFileName = e.File.Name;
 
         try
         {
@@ -193,6 +208,7 @@
             var savedCards = await FlashcardRepository.CreateBatchAsync(createdDeck.Id, cardRequests, token);
             _successMessage = $"Imported '{createdDeck.Title}' with {savedCards.Count} flashcard(s).";
             _parsedImport = null;
+            _selectedBackupFileName = null;
             await LoadDecksAsync();
         }
         catch (Exception ex)

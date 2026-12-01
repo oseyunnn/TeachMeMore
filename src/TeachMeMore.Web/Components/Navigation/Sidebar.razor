@@ -2,19 +2,25 @@
 @inject UserSessionState SessionState
 @inject NavigationManager Navigation
 
-<aside class="@GetSidebarClasses()">
-    <div class="flex items-center justify-between border-b border-border-subtle px-5 py-5">
-        <a href="/" class="flex items-center gap-2.5" @onclick="CloseMobile">
-            <span class="flex h-8 w-8 items-center justify-center rounded-xl bg-rose-primary text-white">
-                <LucideIcon Name="book-open" CssClass="h-4 w-4" />
-            </span>
-            <div>
-                <p class="text-base font-semibold leading-none text-text-main">TeachMeMore</p>
-                <p class="mt-1 text-[11px] text-text-secondary">Study Companion</p>
-            </div>
+<aside class="@GetSidebarClasses()" aria-label="Main navigation">
+    <div class="@($"flex min-h-[73px] items-center justify-between border-b border-border-subtle {(_isCollapsed ? "px-1.5" : "px-4")} py-4")">
+        <a href="/"
+           class="flex min-w-0 items-center gap-3"
+           title="TeachMeMore home"
+           aria-label="TeachMeMore home"
+           @onclick="CloseMobile">
+            <TeachMeMoreBrand Compact="@_isCollapsed" ShowWordmark="@ShowLabels" ShowTagline="@ShowLabels" />
         </a>
         <button type="button"
-                class="rounded-lg p-1.5 text-text-secondary hover:bg-rose-pale hover:text-text-main lg:hidden"
+                class="@($"hidden rounded-lg text-text-secondary transition-colors hover:bg-rose-pale hover:text-text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-primary/50 lg:inline-flex {(_isCollapsed ? "p-0.5" : "p-1.5")}")"
+                aria-label="@(_isCollapsed ? "Expand navigation" : "Collapse navigation")"
+                aria-expanded="@(!_isCollapsed)"
+                title="@(_isCollapsed ? "Expand navigation" : "Collapse navigation")"
+                @onclick="ToggleCollapsed">
+            <LucideIcon Name="@(_isCollapsed ? "chevron-right" : "chevron-left")" CssClass="h-4 w-4" />
+        </button>
+        <button type="button"
+                class="rounded-lg p-1.5 text-text-secondary hover:bg-rose-pale hover:text-text-main focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-primary/50 lg:hidden"
                 aria-label="Close navigation"
                 @onclick="CloseMobile">
             <LucideIcon Name="x" CssClass="h-5 w-5" />
@@ -22,78 +28,91 @@
     </div>
 
     <nav class="flex-1 space-y-1 overflow-y-auto px-3 py-4" aria-label="Primary">
-        <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Learn</p>
-        <NavLink href="/" Match="NavLinkMatch.All" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+        @if (ShowLabels)
+        {
+            <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Learn</p>
+        }
+        <NavLink href="/" Match="NavLinkMatch.All" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Dashboard" aria-label="Dashboard" @onclick="CloseMobile">
             <LucideIcon Name="layout-dashboard" CssClass="h-4 w-4 shrink-0" />
-            <span>Dashboard</span>
+            @if (ShowLabels) { <span>Dashboard</span> }
         </NavLink>
-        <NavLink href="/decks" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+        <NavLink href="/decks" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Deck library" aria-label="Deck library" @onclick="CloseMobile">
             <LucideIcon Name="layers" CssClass="h-4 w-4 shrink-0" />
-            <span>Deck Library</span>
+            @if (ShowLabels) { <span>Deck library</span> }
         </NavLink>
-        <NavLink href="/notes" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+        <NavLink href="/notes" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Import study materials" aria-label="Import study materials" @onclick="CloseMobile">
             <LucideIcon Name="file-text" CssClass="h-4 w-4 shrink-0" />
-            <span>Notes to Cards</span>
+            @if (ShowLabels) { <span>Import study materials</span> }
         </NavLink>
-        <NavLink href="/study" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+        <NavLink href="/study" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Study session" aria-label="Study session" @onclick="CloseMobile">
             <LucideIcon Name="book-open" CssClass="h-4 w-4 shrink-0" />
-            <span>Study Session</span>
+            @if (ShowLabels) { <span>Study session</span> }
         </NavLink>
 
-        <p class="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Review &amp; Insights</p>
-        <NavLink href="/alerts" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+        @if (ShowLabels)
+        {
+            <p class="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Review and insights</p>
+        }
+        <NavLink href="/alerts" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Forgetting alerts" aria-label="Forgetting alerts" @onclick="CloseMobile">
             <LucideIcon Name="bell" CssClass="h-4 w-4 shrink-0" />
-            <span>Forgetting Alerts</span>
+            @if (ShowLabels) { <span>Forgetting alerts</span> }
         </NavLink>
-        <NavLink href="/mistakes" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+        <NavLink href="/mistakes" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Mistake review" aria-label="Mistake review" @onclick="CloseMobile">
             <LucideIcon Name="rotate-ccw" CssClass="h-4 w-4 shrink-0" />
-            <span>Mistake Review</span>
+            @if (ShowLabels) { <span>Mistake review</span> }
         </NavLink>
-        <NavLink href="/analytics" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+        <NavLink href="/analytics" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Progress analytics" aria-label="Progress analytics" @onclick="CloseMobile">
             <LucideIcon Name="bar-chart-3" CssClass="h-4 w-4 shrink-0" />
-            <span>Progress Analytics</span>
+            @if (ShowLabels) { <span>Progress analytics</span> }
         </NavLink>
-        <NavLink href="/import-export" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+        <NavLink href="/import-export" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Deck backup" aria-label="Deck backup" @onclick="CloseMobile">
             <LucideIcon Name="folder-sync" CssClass="h-4 w-4 shrink-0" />
-            <span>Import &amp; Export</span>
+            @if (ShowLabels) { <span>Deck backup</span> }
         </NavLink>
 
-        <p class="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Account</p>
-        <NavLink href="/profile" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+        @if (ShowLabels)
+        {
+            <p class="px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Account</p>
+        }
+        <NavLink href="/profile" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Profile" aria-label="Profile" @onclick="CloseMobile">
             <LucideIcon Name="user" CssClass="h-4 w-4 shrink-0" />
-            <span>Profile</span>
+            @if (ShowLabels) { <span>Profile</span> }
         </NavLink>
-        <NavLink href="/settings" class="@NavItemClass" ActiveClass="@NavActiveClass" @onclick="CloseMobile">
+        <NavLink href="/settings" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Settings" aria-label="Settings" @onclick="CloseMobile">
             <LucideIcon Name="settings" CssClass="h-4 w-4 shrink-0" />
-            <span>Settings</span>
+            @if (ShowLabels) { <span>Settings</span> }
         </NavLink>
     </nav>
 
     <div class="border-t border-border-subtle p-4">
         @if (SessionState.CurrentSession is { } session)
         {
-            <div class="mb-3 rounded-xl bg-rose-blush px-3 py-2.5">
+            @if (ShowLabels)
+            {
+            <div class="mb-3 rounded-lg bg-rose-blush px-3 py-2.5">
                 <p class="truncate text-xs font-medium text-text-main">
                     @(string.IsNullOrWhiteSpace(session.FullName) ? "Student" : session.FullName)
                 </p>
                 <p class="truncate text-[11px] text-text-secondary">@session.Email</p>
             </div>
+            }
         }
         <button type="button"
-                class="flex w-full items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-rose-pale hover:text-rose-deep"
+                class="@($"flex w-full items-center rounded-lg py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-rose-pale hover:text-rose-deep {(_isCollapsed && !IsMobileOpen ? "justify-center px-2" : "gap-2.5 px-3")}")"
+                title="Sign out"
+                aria-label="Sign out"
                 @onclick="HandleSignOutAsync">
             <LucideIcon Name="log-out" CssClass="h-4 w-4 shrink-0" />
-            <span>Sign out</span>
+            @if (ShowLabels) { <span>Sign out</span> }
         </button>
     </div>
 </aside>
 
 @code {
-    private const string NavItemClass =
-        "flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-rose-pale/60 hover:text-text-main";
-
     private const string NavActiveClass =
         "!bg-rose-pale !text-rose-deep font-semibold";
+    private bool _isCollapsed;
+    private bool ShowLabels => !_isCollapsed || IsMobileOpen;
 
     [Parameter]
     public bool IsMobileOpen { get; set; }
@@ -102,7 +121,12 @@
     public EventCallback OnCloseMobile { get; set; }
 
     private string GetSidebarClasses() =>
-        $"fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border-subtle bg-surface-white transition-transform duration-200 lg:static lg:translate-x-0 {(IsMobileOpen ? "translate-x-0" : "-translate-x-full")}";
+        $"tmm-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border-subtle bg-surface-white transition-all duration-200 lg:static lg:translate-x-0 {(_isCollapsed ? "lg:w-16" : "lg:w-64")} {(IsMobileOpen ? "translate-x-0" : "-translate-x-full")}";
+
+    private string GetNavItemClass() =>
+        $"flex items-center rounded-lg py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-rose-pale/60 hover:text-text-main {(_isCollapsed && !IsMobileOpen ? "justify-center px-2" : "gap-3 px-3")}";
+
+    private void ToggleCollapsed() => _isCollapsed = !_isCollapsed;
 
     private async Task CloseMobile()
     {

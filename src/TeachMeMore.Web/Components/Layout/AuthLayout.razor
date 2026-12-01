@@ -2,16 +2,12 @@
 
 <div class="flex min-h-screen flex-col items-center justify-center bg-rose-blush px-4 py-12">
     <div class="mb-8 text-center">
-        <a href="/login" class="inline-flex items-center gap-2.5 text-2xl font-semibold tracking-tight text-text-main">
-            <span class="flex h-9 w-9 items-center justify-center rounded-xl bg-rose-primary text-white">
-                <LucideIcon Name="book-open" CssClass="h-5 w-5" />
-            </span>
-            <span>TeachMeMore</span>
+        <a href="/login" class="inline-flex items-center rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-primary/50" aria-label="TeachMeMore sign in">
+            <TeachMeMoreBrand ShowTagline="true" />
         </a>
-        <p class="mt-2 text-sm text-text-secondary">Turn your notes into knowledge that lasts.</p>
     </div>
 
-    <main class="w-full max-w-md rounded-2xl border border-border-subtle bg-surface-white p-8">
+    <main class="tmm-paper-sheet tmm-paper-sheet-taped w-full max-w-md rounded-2xl border border-border-subtle bg-surface-white p-8">
         @Body
     </main>
 </div>

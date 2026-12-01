@@ -19,15 +19,16 @@
                         @onclick="OpenMobileMenu">
                     <LucideIcon Name="menu" CssClass="h-5 w-5" />
                 </button>
-                <span class="text-sm font-medium text-text-secondary">
-                    Turn your notes into knowledge that lasts.
+                <span class="tmm-page-label">
+                    <span class="tmm-page-label-dot" aria-hidden="true"></span>
+                    Your study nook
                 </span>
             </div>
 
             <div class="flex items-center gap-2">
                 <a href="/notes" class="tmm-btn-secondary hidden sm:inline-flex">
-                    <LucideIcon Name="file-text" CssClass="h-4 w-4" />
-                    <span>New Notes</span>
+                    <LucideIcon Name="upload" CssClass="h-4 w-4" />
+                    <span>Import study materials</span>
                 </a>
                 <a href="/study" class="tmm-btn-primary">
                     <LucideIcon Name="book-open" CssClass="h-4 w-4" />
@@ -36,7 +37,7 @@
             </div>
         </header>
 
-        <main class="mx-auto w-full max-w-6xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
+        <main class="tmm-page-canvas mx-auto w-full max-w-screen-2xl flex-1 px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
             @Body
         </main>
     </div>

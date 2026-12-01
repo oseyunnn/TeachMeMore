@@ -1,0 +1,27 @@
+<span class="inline-flex min-w-0 items-center gap-3">
+    <span class="@($"tmm-brand-mark {(Compact ? "tmm-brand-mark-compact" : "tmm-brand-mark-full")}")" aria-hidden="true">
+        <span class="tmm-brand-monogram">tm</span>
+        <span class="tmm-brand-mark-rule"></span>
+    </span>
+    @if (ShowWordmark)
+    {
+        <span class="min-w-0">
+            <span class="block font-serif text-base font-semibold leading-none tracking-tight text-text-main">TeachMeMore</span>
+            @if (ShowTagline)
+            {
+                <span class="mt-1 block text-[11px] leading-none text-text-secondary">Your study nook</span>
+            }
+        </span>
+    }
+</span>
+
+@code {
+    [Parameter]
+    public bool Compact { get; set; }
+
+    [Parameter]
+    public bool ShowWordmark { get; set; } = true;
+
+    [Parameter]
+    public bool ShowTagline { get; set; }
+}

@@ -7,22 +7,30 @@
 <PageTitle>Dashboard — TeachMeMore</PageTitle>
 
 <div class="tmm-animate-in space-y-8">
-    <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+    <div class="tmm-welcome-panel tmm-paper-sheet tmm-paper-sheet-taped flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+        <div class="max-w-2xl">
+            <p class="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-rose-deep">Your study nook</p>
             <h1>Welcome back@(string.IsNullOrWhiteSpace(DisplayName) ? "" : $", {DisplayName}")</h1>
             <p class="mt-1 text-sm text-text-secondary">
-                Here is your live study progress, spaced-repetition queue, and accuracy trend.
+                Your learning progress and next reviews, all in one place.
             </p>
         </div>
-        <div class="flex flex-wrap gap-2">
+        <div class="flex flex-wrap gap-2 sm:justify-end">
+            <a href="/decks" class="tmm-btn-secondary">
+                <LucideIcon Name="plus" CssClass="h-4 w-4" />
+                <span>Create deck</span>
+            </a>
             <a href="/notes" class="tmm-btn-secondary">
-                <LucideIcon Name="file-text" CssClass="h-4 w-4" />
-                <span>Notes to Cards</span>
+                <LucideIcon Name="upload" CssClass="h-4 w-4" />
+                <span>Import study materials</span>
             </a>
-            <a href="/study" class="tmm-btn-primary">
-                <LucideIcon Name="play" CssClass="h-4 w-4" />
-                <span>Study Due (@_analytics.CardsDue)</span>
-            </a>
+            @if (_analytics.CardsDue > 0)
+            {
+                <a href="/study" class="tmm-btn-primary">
+                    <LucideIcon Name="play" CssClass="h-4 w-4" />
+                    <span>Study due (@_analytics.CardsDue)</span>
+                </a>
+            }
         </div>
     </div>
 
@@ -34,23 +42,38 @@
     }
     else
     {
+        @if (_analytics.TotalCards == 0)
+        {
+            <section class="rounded-xl border border-rose-primary/25 bg-surface-white p-6 sm:p-8">
+                <p class="text-sm font-medium text-rose-deep">Your study space is ready</p>
+                <h2 class="mt-2">Start with a deck or your class materials</h2>
+                <p class="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">
+                    Create a deck for a subject, or import notes and documents to prepare editable flashcards.
+                </p>
+                <div class="mt-5 flex flex-wrap gap-2">
+                    <a href="/decks" class="tmm-btn-primary">Create your first deck</a>
+                    <a href="/notes" class="tmm-btn-secondary">Import study materials</a>
+                </div>
+            </section>
+        }
+
         <section aria-label="Learning summary" class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-            <StatCard Label="Total Cards"
+            <StatCard Label="Total cards"
                       Value="@_analytics.TotalCards.ToString()"
                       Hint="@($"{_analytics.CardsBeingLearned} being learned")"
                       Icon="layers"
                       IconBgClass="bg-rose-pale" />
-            <StatCard Label="Cards Learned"
+            <StatCard Label="Cards learned"
                       Value="@_analytics.CardsLearned.ToString()"
-                      Hint="Mastered via SM-2"
+                      Hint="Marked as mastered through reviews"
                       Icon="check-circle"
                       IconBgClass="bg-lavender-soft" />
-            <StatCard Label="Due Today"
+            <StatCard Label="Due today"
                       Value="@_analytics.CardsDue.ToString()"
                       Hint="Ready for review"
                       Icon="clock"
                       IconBgClass="bg-cream-warm" />
-            <StatCard Label="Daily Streak"
+            <StatCard Label="Daily streak"
                       Value="@($"{_analytics.DailyStreak} day(s)")"
                       Hint="@($"{_analytics.OverallAccuracy}% overall accuracy")"
                       Icon="flame"
@@ -61,7 +84,7 @@
             <section class="tmm-card lg:col-span-2">
                 <div class="mb-4 flex items-center justify-between">
                     <div>
-                        <h2>Accuracy Over Time</h2>
+                        <h2>Accuracy over time</h2>
                         <p class="text-xs text-text-secondary">Calculated from your completed review attempts.</p>
                     </div>
                     <a href="/analytics" class="inline-flex items-center gap-1 text-xs font-medium text-rose-deep hover:underline">
@@ -75,37 +98,37 @@
 
             <section class="tmm-card flex flex-col justify-between space-y-4">
                 <div>
-                    <h2>Quick Actions</h2>
+                    <h2>Quick actions</h2>
                     <p class="mt-1 text-sm text-text-secondary">
-                        Jump straight into studying, note conversion, or mistake review.
+                        Open your decks, import materials, or revisit missed cards.
                     </p>
 
                     <div class="mt-4 space-y-2.5">
                         <a href="/decks" class="flex items-center justify-between rounded-xl border border-border-subtle bg-rose-blush/50 px-4 py-3 text-sm font-medium text-text-main transition-all hover:-translate-y-0.5 hover:bg-rose-pale">
                             <span class="flex items-center gap-3">
                                 <LucideIcon Name="layers" CssClass="h-4 w-4 text-rose-deep" />
-                                <span>Deck Library</span>
+                                <span>Deck library</span>
                             </span>
                             <LucideIcon Name="arrow-right" CssClass="h-4 w-4 text-text-secondary" />
                         </a>
                         <a href="/notes" class="flex items-center justify-between rounded-xl border border-border-subtle bg-rose-blush/50 px-4 py-3 text-sm font-medium text-text-main transition-all hover:-translate-y-0.5 hover:bg-rose-pale">
                             <span class="flex items-center gap-3">
                                 <LucideIcon Name="file-text" CssClass="h-4 w-4 text-rose-deep" />
-                                <span>Generate from Notes</span>
+                                <span>Import study materials</span>
                             </span>
                             <LucideIcon Name="arrow-right" CssClass="h-4 w-4 text-text-secondary" />
                         </a>
                         <a href="/alerts" class="flex items-center justify-between rounded-xl border border-border-subtle bg-rose-blush/50 px-4 py-3 text-sm font-medium text-text-main transition-all hover:-translate-y-0.5 hover:bg-rose-pale">
                             <span class="flex items-center gap-3">
                                 <LucideIcon Name="bell" CssClass="h-4 w-4 text-rose-deep" />
-                                <span>Forgetting Alerts</span>
+                                <span>Forgetting alerts</span>
                             </span>
                             <LucideIcon Name="arrow-right" CssClass="h-4 w-4 text-text-secondary" />
                         </a>
                         <a href="/mistakes" class="flex items-center justify-between rounded-xl border border-border-subtle bg-rose-blush/50 px-4 py-3 text-sm font-medium text-text-main transition-all hover:-translate-y-0.5 hover:bg-rose-pale">
                             <span class="flex items-center gap-3">
                                 <LucideIcon Name="rotate-ccw" CssClass="h-4 w-4 text-rose-deep" />
-                                <span>Mistake Review (@_analytics.FrequentlyMissedCards.Count)</span>
+                                <span>Mistake review (@_analytics.FrequentlyMissedCards.Count)</span>
                             </span>
                             <LucideIcon Name="arrow-right" CssClass="h-4 w-4 text-text-secondary" />
                         </a>
@@ -114,10 +137,42 @@
             </section>
         </div>
 
+        @if (_analytics.DeckProgress.Count > 0)
+        {
+            <section class="tmm-card space-y-4">
+                <div class="flex items-center justify-between gap-4">
+                    <div>
+                        <h2>Your decks</h2>
+                        <p class="mt-1 text-sm text-text-secondary">Progress based on your saved cards and review states.</p>
+                    </div>
+                    <a href="/decks" class="text-sm font-medium text-rose-deep hover:underline">View library</a>
+                </div>
+                <div class="grid gap-4 md:grid-cols-2">
+                    @foreach (var deck in _analytics.DeckProgress.Take(4))
+                    {
+                        <a href="@($"/decks/{deck.DeckId}")"
+                           class="rounded-lg border border-border-subtle p-4 transition-colors hover:border-rose-primary/50 hover:bg-rose-blush/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-rose-primary/50">
+                            <div class="flex items-start justify-between gap-3">
+                                <span class="font-medium text-text-main">@deck.Title</span>
+                                <span class="text-xs text-text-secondary">@deck.MasteredCards of @deck.TotalCards mastered</span>
+                            </div>
+                            <div class="mt-3 flex items-center gap-3">
+                                <div class="tmm-progress-track flex-1">
+                                    <div class="tmm-progress-fill" style="width: @(deck.MasteryPercentage)%"></div>
+                                </div>
+                                <span class="w-10 text-right text-xs text-text-secondary">@deck.MasteryPercentage.ToString("0")%</span>
+                            </div>
+                            <p class="mt-2 text-xs text-text-secondary">@deck.DueCards cards due</p>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
+
         @if (_analytics.RecentSessions.Count > 0)
         {
             <section class="tmm-card space-y-4">
-                <h2>Recent Study Sessions</h2>
+                <h2>Recent study sessions</h2>
                 <div class="divide-y divide-border-subtle">
                     @foreach (var s in _analytics.RecentSessions.Take(5))
                     {

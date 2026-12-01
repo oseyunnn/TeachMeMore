@@ -15,7 +15,7 @@
         <div>
             <h1>@(IsMistakeMode ? "Targeted Mistake Practice" : "Study Session")</h1>
             <p class="mt-1 text-sm text-text-secondary">
-                Strict recall: capitalization and extra spaces are ignored, but spelling and wording must match.
+                Capitalization and small wording differences are okay. Longer answers should include most of the original wording.
             </p>
         </div>
         <a href="/decks" class="tmm-btn-secondary">Exit Session</a>
@@ -75,6 +75,8 @@
     else
     {
         var current = _queue[_currentIndex];
+        var prompt = _reverseCards ? current.Flashcard.Answer : current.Flashcard.Question;
+        var expectedAnswer = _reverseCards ? current.Flashcard.Question : current.Flashcard.Answer;
         var progressPct = (int)Math.Round((_currentIndex + (_evaluation is not null ? 1 : 0)) * 100.0 / _queue.Count);
 
         <div class="space-y-2">
@@ -88,10 +90,20 @@
         </div>
 
         <div class="tmm-card space-y-6">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-3">
                 <span class="tmm-badge bg-lavender-soft text-text-main">
                     @(current.ReviewState?.LearningStatus.ToString() ?? "New")
                 </span>
+                @if (_evaluation is null)
+                {
+                    <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-text-secondary">
+                        <input type="checkbox"
+                               class="h-4 w-4 rounded border-border-subtle text-rose-primary focus:ring-rose-primary"
+                               checked="@_reverseCards"
+                               @onchange="SetReverseMode" />
+                        <span>Practice answer → question</span>
+                    </label>
+                }
                 @if (current.ReviewState is { } st)
                 {
                     <span class="text-xs text-text-secondary">
@@ -101,19 +113,21 @@
             </div>
 
             <div class="rounded-xl bg-rose-blush/60 p-6">
-                <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Question</p>
-                <p class="mt-2 text-lg font-medium text-text-main">@current.Flashcard.Question</p>
+                <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">@(_reverseCards ? "Answer" : "Question")</p>
+                <p class="mt-2 text-lg font-medium text-text-main">@prompt</p>
             </div>
 
             @if (_evaluation is null)
             {
                 <div class="space-y-4">
                     <div>
-                        <label for="study-answer" class="mb-1.5 block text-sm font-medium text-text-main">Your answer</label>
+                        <label for="study-answer" class="mb-1.5 block text-sm font-medium text-text-main">
+                            @(_reverseCards ? "Your question" : "Your answer")
+                        </label>
                         <textarea id="study-answer"
                                   rows="3"
                                   class="tmm-input"
-                                  placeholder="Type the exact answer..."
+                                  placeholder="@(_reverseCards ? "Type the question..." : "Type your answer...")"
                                   @bind="_submittedAnswer"
                                   @bind:event="oninput"></textarea>
                     </div>
@@ -121,7 +135,7 @@
                     <div class="flex flex-wrap items-center justify-between gap-2">
                         <button type="button" class="tmm-btn-secondary" @onclick="() => _showHint = !_showHint">
                             <LucideIcon Name="eye" CssClass="h-4 w-4" />
-                            <span>@(_showHint ? "Hide Hint" : "First-Letter Hint")</span>
+                            <span>@(_showHint ? "Hide hint" : "Show hint")</span>
                         </button>
 
                         <button type="button" class="tmm-btn-primary" @onclick="SubmitAnswerAsync" disabled="@_isSubmitting">
@@ -130,11 +144,11 @@
                         </button>
                     </div>
 
-                    @if (_showHint && current.Flashcard.Answer.Length > 0)
+                    @if (_showHint)
                     {
-                        <p class="text-xs text-text-secondary">
-                            Hint: Starts with <strong>@current.Flashcard.Answer[0]</strong> (@current.Flashcard.Answer.Length characters)
-                        </p>
+                        <div class="rounded-lg bg-cream-warm/60 px-3 py-2 text-sm text-text-secondary" role="status">
+                            <strong class="text-text-main">Hint:</strong> @GetHintText(expectedAnswer, _reverseCards)
+                        </div>
                     }
                 </div>
             }
@@ -180,6 +194,7 @@
     private int _incorrectCount;
     private string _submittedAnswer = string.Empty;
     private bool _showHint;
+    private bool _reverseCards;
     private bool _isLoading = true;
     private bool _isSubmitting;
     private bool _isComplete;
@@ -243,7 +258,8 @@
             var card = _queue[_currentIndex];
             var now = DateTimeOffset.UtcNow;
 
-            _evaluation = AnswerEvaluator.Evaluate(_submittedAnswer, card.Flashcard.Answer);
+            var expectedAnswer = _reverseCards ? card.Flashcard.Question : card.Flashcard.Answer;
+            _evaluation = AnswerEvaluator.Evaluate(_submittedAnswer, expectedAnswer);
 
             if (_evaluation.IsCorrect)
             {
@@ -271,7 +287,7 @@
                 FlashcardId = card.Flashcard.Id,
                 SessionId = _sessionId,
                 SubmittedAnswer = _evaluation.OriginalSubmitted,
-                ExpectedAnswer = card.Flashcard.Answer,
+                ExpectedAnswer = expectedAnswer,
                 IsCorrect = _evaluation.IsCorrect,
                 ReviewedAt = now
             }, token);
@@ -288,6 +304,26 @@
         {
             _isSubmitting = false;
         }
+    }
+
+    private void SetReverseMode(ChangeEventArgs args)
+    {
+        _reverseCards = args.Value is bool enabled && enabled;
+        _submittedAnswer = string.Empty;
+        _showHint = false;
+    }
+
+    private static string GetHintText(string answer, bool reverseCards)
+    {
+        var words = answer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        var responseName = reverseCards ? "question" : "answer";
+        if (words.Length <= 2)
+        {
+            var wordLabel = words.Length == 1 ? "word" : "words";
+            return $"The {responseName} is short ({words.Length} {wordLabel}, {answer.Length} characters).";
+        }
+
+        return $"The {responseName} begins with “{string.Join(' ', words.Take(2))}…” and has {words.Length} words.";
     }
 
     private async Task NextCardAsync()
