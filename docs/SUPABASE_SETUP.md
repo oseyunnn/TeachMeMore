@@ -19,6 +19,8 @@ Open **SQL Editor** in the Supabase dashboard and run each file in `database/mig
 3. `003_rls_policies.sql`
 4. `004_functions_and_triggers.sql`
 5. *(Optional, dev only)* `005_optional_seed_data.sql` after replacing `v_user_id` with a real user UUID from `auth.users`.
+6. `006_study_notes.sql` to enable deck-linked notes, ownership policies, and their table grants.
+7. `007_authenticated_table_grants.sql` to grant the `authenticated` role the remaining table privileges required by PostgREST. RLS policies still restrict access to each user's own rows.
 
 ## 4. Verify RLS & Triggers
 1. In **Authentication > Providers**, ensure Email/Password sign-up is enabled.

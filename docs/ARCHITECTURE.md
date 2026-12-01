@@ -6,9 +6,9 @@
 
 TeachMeMore follows a clean, layered .NET 10 architecture paired with an isolated React/TypeScript island bundle and Tailwind CSS design system:
 
-- **`TeachMeMore.Core`**: Domain entities (`Profile`, `Deck`, `Flashcard`, `CardReviewState`, `ReviewSession`, `ReviewAttempt`, `MistakeRecord`), enums, interfaces, DTOs, and domain exceptions. Zero dependencies on UI or infrastructure.
-- **`TeachMeMore.Application`**: Business logic services (SM-2 spaced-repetition scheduler, strict answer evaluator, mistake diff analyzer, notes-to-cards generator, analytics calculator, JSON deck import/export).
-- **`TeachMeMore.Infrastructure`**: Supabase integration (PostgreSQL/PostgREST data access, Supabase Auth session management, storage, configuration).
+- **`TeachMeMore.Core`**: Domain entities (`Profile`, `Deck`, `StudyNote`, `Flashcard`, `CardReviewState`, `ReviewSession`, `ReviewAttempt`, `MistakeRecord`), enums, interfaces, DTOs, and domain exceptions. Zero dependencies on UI or infrastructure.
+- **`TeachMeMore.Application`**: Business logic services (SM-2 spaced-repetition scheduler, strict answer evaluator, mistake diff analyzer, notes-to-cards generator, analytics calculator, JSON deck import/export, and the study-material extraction contract).
+- **`TeachMeMore.Infrastructure`**: Supabase integration (PostgreSQL/PostgREST data access, Supabase Auth session management, storage, configuration) and server-side PDF, DOCX, PPTX, and TXT text extraction.
 - **`TeachMeMore.Web`**: Blazor Web App (Interactive Server) hosting the application shell, routing, navigation, forms, and interactive study UI.
 - **`react-app/`**: Isolated React 19 + TypeScript + Vite workspace producing an ES module bundle (`wwwroot/react/teachmemore-react.js`) for specialized interactive visualizations (e.g., Recharts analytics charts).
 
@@ -49,6 +49,7 @@ TeachMeMore follows a clean, layered .NET 10 architecture paired with an isolate
 - Configuration is bound from environment variables (`SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and server-only `SUPABASE_SERVICE_ROLE_KEY`).
 - All user data is stored in Supabase PostgreSQL with Row Level Security (RLS) enabled on every user-owned table.
 - No raw database queries are placed in Blazor components; all persistence goes through `TeachMeMore.Infrastructure` repositories behind `TeachMeMore.Core` interfaces.
+- Deck-linked study notes are protected by the ownership policies in `database/migrations/006_study_notes.sql`.
 
 ## 6. Execution Roadmap
 
