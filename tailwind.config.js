@@ -24,6 +24,12 @@ module.exports = {
         cream: {
           warm: '#FFF9F1'
         },
+        paper: {
+          edge: '#E8D8DF'
+        },
+        ink: {
+          soft: '#514550'
+        },
         text: {
           main: '#39313B',
           secondary: '#766D79'
