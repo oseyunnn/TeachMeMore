@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\TeachMeMore.Core\TeachMeMore.Core.csproj" />
     <ProjectReference Include="..\..\src\TeachMeMore.Application\TeachMeMore.Application.csproj" />
+    <ProjectReference Include="..\..\src\TeachMeMore.Infrastructure\TeachMeMore.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>

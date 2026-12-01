@@ -25,6 +25,29 @@ public sealed class StrictAnswerEvaluatorTests
         Assert.Equal(expected, result.ExpectedAnswer);
     }
 
+    [Theory]
+    [InlineData(
+        "Means working with something we know how to use without knowing how it works internally",
+        "working with something we know how to use without knowing how it works internally",
+        true)]
+    [InlineData(
+        "Working with something we know, how to use without knowing how it works internally.",
+        "working with something we know how to use without knowing how it works internally",
+        true)]
+    [InlineData(
+        "working with something we know",
+        "working with something we know how to use without knowing how it works internally",
+        false)]
+    public void Evaluate_AcceptsMinorDifferencesInLongAnswers(
+        string submitted,
+        string expected,
+        bool shouldBeCorrect)
+    {
+        var result = _evaluator.Evaluate(submitted, expected);
+
+        Assert.Equal(shouldBeCorrect, result.IsCorrect);
+    }
+
     [Fact]
     public void Evaluate_IncorrectAnswer_PopulatesCharacterAndWordDiffs()
     {
