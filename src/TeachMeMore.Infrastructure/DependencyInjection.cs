@@ -1,8 +1,10 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using TeachMeMore.Application.Interfaces;
 using TeachMeMore.Core.Interfaces;
 using TeachMeMore.Infrastructure.Authentication;
 using TeachMeMore.Infrastructure.Configuration;
+using TeachMeMore.Infrastructure.Documents;
 using TeachMeMore.Infrastructure.Repositories;
 using TeachMeMore.Infrastructure.Supabase;
 
@@ -34,7 +36,9 @@ public static class DependencyInjection
         services.AddScoped<IProfileRepository, SupabaseProfileRepository>();
         services.AddScoped<IDeckRepository, SupabaseDeckRepository>();
         services.AddScoped<IFlashcardRepository, SupabaseFlashcardRepository>();
+        services.AddScoped<IStudyNoteRepository, SupabaseStudyNoteRepository>();
         services.AddScoped<IStudyRepository, SupabaseStudyRepository>();
+        services.AddSingleton<IStudyMaterialExtractor, StudyMaterialExtractor>();
 
         return services;
     }

@@ -17,6 +17,18 @@ public sealed record SaveDeckRequest(
     string Title,
     string? Description);
 
+public sealed record StudyNoteDto(
+    Guid Id,
+    Guid DeckId,
+    string Title,
+    string Content,
+    DateTimeOffset CreatedAt,
+    DateTimeOffset UpdatedAt);
+
+public sealed record SaveStudyNoteRequest(
+    string Title,
+    string Content);
+
 public sealed record FlashcardDto(
     Guid Id,
     Guid DeckId,
@@ -36,7 +48,34 @@ public sealed record GeneratedFlashcardDraft(
     string Question,
     string Answer,
     string SourceExcerpt,
-    bool IsSelected = true);
+    bool IsSelected = true,
+    double Confidence = 1);
+
+public sealed record DocumentExtractionResult(
+    bool IsSuccessful,
+    string Content,
+    int SectionCount,
+    bool RequiresOcr,
+    string? ErrorMessage,
+    IReadOnlyList<StudyMaterialBlock>? Blocks = null);
+
+public enum StudyMaterialBlockType
+{
+    Heading,
+    Paragraph,
+    ListItem,
+    SlideTitle,
+    SpeakerNote,
+    TableRow
+}
+
+public sealed record StudyMaterialBlock(
+    StudyMaterialBlockType Type,
+    string Text,
+    int Level = 0,
+    int Page = 0,
+    bool IsBold = false,
+    double? FontSize = null);
 
 public sealed record AnswerEvaluationResult(
     bool IsCorrect,

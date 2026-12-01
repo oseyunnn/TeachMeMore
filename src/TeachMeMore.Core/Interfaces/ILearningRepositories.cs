@@ -21,6 +21,13 @@ public interface IFlashcardRepository
     Task<bool> DeleteAsync(Guid flashcardId, string accessToken, CancellationToken cancellationToken = default);
 }
 
+public interface IStudyNoteRepository
+{
+    Task<IReadOnlyList<StudyNoteDto>> GetByDeckAsync(Guid deckId, string accessToken, CancellationToken cancellationToken = default);
+    Task<StudyNoteDto?> CreateAsync(Guid userId, Guid deckId, SaveStudyNoteRequest request, string accessToken, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(Guid noteId, string accessToken, CancellationToken cancellationToken = default);
+}
+
 public interface IStudyRepository
 {
     Task<IReadOnlyList<StudyCardItem>> GetDueCardsAsync(Guid userId, Guid? deckId, string accessToken, CancellationToken cancellationToken = default);

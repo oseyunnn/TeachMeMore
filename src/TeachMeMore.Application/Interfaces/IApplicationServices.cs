@@ -25,6 +25,14 @@ public interface INotesToCardsService
     IReadOnlyList<GeneratedFlashcardDraft> GenerateFromNotes(string rawNotes);
 }
 
+public interface IStudyMaterialExtractor
+{
+    Task<DocumentExtractionResult> ExtractAsync(
+        string fileName,
+        Stream content,
+        CancellationToken cancellationToken = default);
+}
+
 public interface IDeckImportExportService
 {
     string ExportToJson(DeckDto deck, IReadOnlyList<FlashcardDto> flashcards);

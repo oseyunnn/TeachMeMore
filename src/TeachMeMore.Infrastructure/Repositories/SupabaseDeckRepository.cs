@@ -103,7 +103,11 @@ public sealed class SupabaseDeckRepository : IDeckRepository
 
     public async Task<DeckDto?> CreateDeckAsync(Guid userId, SaveDeckRequest request, string accessToken, CancellationToken cancellationToken = default)
     {
-        if (!_client.IsConfigured) return null;
+        if (!_client.IsConfigured)
+        {
+            throw new InvalidOperationException(
+                "Supabase isn't configured on the server. Set SUPABASE_URL and SUPABASE_PUBLISHABLE_KEY in the deployment environment.");
+        }
 
         var body = new
         {
@@ -116,11 +120,53 @@ public sealed class SupabaseDeckRepository : IDeckRepository
         req.Headers.Add("Prefer", "return=representation");
 
         using var resp = await _client.SendAsync(req, cancellationToken);
-        if (!resp.IsSuccessStatusCode) return null;
+        if (!resp.IsSuccessStatusCode)
+        {
+            var responseBody = await resp.Content.ReadAsStringAsync(cancellationToken);
+            var details = GetErrorMessage(responseBody);
+            var guidance = resp.StatusCode switch
+            {
+                System.Net.HttpStatusCode.Unauthorized => "Your Supabase session was rejected. Sign in again and retry.",
+                System.Net.HttpStatusCode.Forbidden => "Supabase denied access to the decks table. Apply migration 007 for authenticated table grants, then verify the signed-in user's deck row-level security policies.",
+                System.Net.HttpStatusCode.NotFound => "Supabase could not find the decks API. Apply the database migrations to this project.",
+                System.Net.HttpStatusCode.BadRequest => "Supabase rejected the deck data. Check the title and database schema.",
+                _ => "Supabase could not save the deck. Check the project connection and database status."
+            };
+            throw new InvalidOperationException(
+                $"Deck save failed (HTTP {(int)resp.StatusCode}). {guidance}" +
+                (string.IsNullOrWhiteSpace(details) ? string.Empty : $" Details: {details}"));
+        }
 
         var rows = JsonSerializer.Deserialize<List<DeckRow>>(await resp.Content.ReadAsStringAsync(cancellationToken), JsonOptions);
         var d = rows?.FirstOrDefault();
-        return d is null ? null : new DeckDto(d.Id, d.UserId, d.Title, d.Description, 0, 0, 0, d.CreatedAt, d.UpdatedAt);
+        return d is null
+            ? throw new InvalidOperationException("Supabase accepted the deck request but returned no deck. Check that the REST API returns inserted rows.")
+            : new DeckDto(d.Id, d.UserId, d.Title, d.Description, 0, 0, 0, d.CreatedAt, d.UpdatedAt);
+    }
+
+    private static string? GetErrorMessage(string responseBody)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(responseBody);
+            if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("message", out var message) &&
+                message.ValueKind == JsonValueKind.String)
+            {
+                var text = message.GetString();
+                if (!string.IsNullOrWhiteSpace(text))
+                {
+                    var normalized = string.Join(' ', text.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries));
+                    return normalized[..Math.Min(normalized.Length, 240)];
+                }
+            }
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+
+        return null;
     }
 
     public async Task<DeckDto?> UpdateDeckAsync(Guid deckId, SaveDeckRequest request, string accessToken, CancellationToken cancellationToken = default)
