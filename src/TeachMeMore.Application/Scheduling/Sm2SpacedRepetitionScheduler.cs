@@ -84,4 +84,23 @@ public sealed class Sm2SpacedRepetitionScheduler : ISpacedRepetitionScheduler
 
         return state;
     }
+
+    public CardReviewState ScheduleHard(
+        CardReviewState? currentState,
+        Guid userId,
+        Guid flashcardId,
+        DateTimeOffset reviewedAt)
+    {
+        var state = ScheduleNext(currentState, userId, flashcardId, isCorrect: true, reviewedAt);
+        state.EaseFactor = Math.Max(MinEaseFactor, Math.Round(state.EaseFactor - 0.15m, 2));
+        state.IntervalDays = currentState?.Repetitions switch
+        {
+            null or 0 => 1,
+            1 => 3,
+            _ => Math.Max(1, (int)Math.Round(currentState.IntervalDays * 1.2m, MidpointRounding.AwayFromZero))
+        };
+        state.LearningStatus = state.IntervalDays >= 21 ? LearningStatus.Mastered : state.LearningStatus;
+        state.NextReviewAt = reviewedAt.AddDays(state.IntervalDays);
+        return state;
+    }
 }

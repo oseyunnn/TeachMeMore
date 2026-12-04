@@ -11,7 +11,12 @@ public sealed class StrictAnswerEvaluatorTests
     [InlineData("photosynthesis", "Photosynthesis", true)]
     [InlineData("  photosynthesis  ", "Photosynthesis", true)]
     [InlineData("cellular   respiration", "Cellular Respiration", true)]
-    [InlineData("Photosyntesis", "Photosynthesis", false)]
+    [InlineData("Photosyntesissx", "Photosynthesis", false)]
+    [InlineData("Photosyntesis", "Photosynthesis", true)]
+    [InlineData("ATP.", "ATP", true)]
+    [InlineData("mitochondria, chloroplasts", "mitochondria and chloroplasts", true)]
+    [InlineData("mitochondriaa", "mitochondria", true)]
+    [InlineData("plant", "plans", false)]
     [InlineData("Photo synthesis", "Photosynthesis", false)]
     [InlineData("Photosynthesis process", "Photosynthesis", false)]
     [InlineData("Plant energy", "Photosynthesis", false)]
@@ -51,7 +56,7 @@ public sealed class StrictAnswerEvaluatorTests
     [Fact]
     public void Evaluate_IncorrectAnswer_PopulatesCharacterAndWordDiffs()
     {
-        var result = _evaluator.Evaluate("Photosyntesis", "Photosynthesis");
+        var result = _evaluator.Evaluate("Photosynthesis process", "Photosynthesis");
 
         Assert.False(result.IsCorrect);
         Assert.NotEmpty(result.CharacterDiff);

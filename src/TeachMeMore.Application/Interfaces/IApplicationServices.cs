@@ -18,6 +18,7 @@ public interface IMistakeHighlighter
 public interface ISpacedRepetitionScheduler
 {
     CardReviewState ScheduleNext(CardReviewState? currentState, Guid userId, Guid flashcardId, bool isCorrect, DateTimeOffset reviewedAt);
+    CardReviewState ScheduleHard(CardReviewState? currentState, Guid userId, Guid flashcardId, DateTimeOffset reviewedAt);
 }
 
 public interface INotesToCardsService

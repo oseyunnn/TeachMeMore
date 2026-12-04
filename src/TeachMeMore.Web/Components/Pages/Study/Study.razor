@@ -7,6 +7,7 @@
 @inject ISpacedRepetitionScheduler Scheduler
 @inject SupabaseAuthenticationStateProvider AuthProvider
 @inject UserSessionState SessionState
+@inject NavigationManager Navigation
 
 <PageTitle>Study Session — TeachMeMore</PageTitle>
 
@@ -18,7 +19,14 @@
                 Capitalization and small wording differences are okay. Longer answers should include most of the original wording.
             </p>
         </div>
-        <a href="/decks" class="tmm-btn-secondary">Exit Session</a>
+        @if (_isComplete)
+        {
+            <a href="/dashboard" class="tmm-btn-secondary">Back to Dashboard</a>
+        }
+        else
+        {
+            <button type="button" class="tmm-btn-secondary" @onclick="ExitSessionAsync" disabled="@_isSubmitting">Exit Session</button>
+        }
     </div>
 
     <AlertBanner Variant="AlertBanner.AlertVariant.Error" Message="@_errorMessage" />
@@ -75,8 +83,8 @@
     else
     {
         var current = _queue[_currentIndex];
-        var prompt = _reverseCards ? current.Flashcard.Answer : current.Flashcard.Question;
-        var expectedAnswer = _reverseCards ? current.Flashcard.Question : current.Flashcard.Answer;
+        var prompt = current.Flashcard.Question;
+        var expectedAnswer = current.Flashcard.Answer;
         var progressPct = (int)Math.Round((_currentIndex + (_evaluation is not null ? 1 : 0)) * 100.0 / _queue.Count);
 
         <div class="space-y-2">
@@ -94,16 +102,6 @@
                 <span class="tmm-badge bg-lavender-soft text-text-main">
                     @(current.ReviewState?.LearningStatus.ToString() ?? "New")
                 </span>
-                @if (_evaluation is null)
-                {
-                    <label class="inline-flex cursor-pointer items-center gap-2 text-xs font-medium text-text-secondary">
-                        <input type="checkbox"
-                               class="h-4 w-4 rounded border-border-subtle text-rose-primary focus:ring-rose-primary"
-                               checked="@_reverseCards"
-                               @onchange="SetReverseMode" />
-                        <span>Practice answer → question</span>
-                    </label>
-                }
                 @if (current.ReviewState is { } st)
                 {
                     <span class="text-xs text-text-secondary">
@@ -113,7 +111,7 @@
             </div>
 
             <div class="rounded-xl bg-rose-blush/60 p-6">
-                <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">@(_reverseCards ? "Answer" : "Question")</p>
+                <p class="text-xs font-semibold uppercase tracking-wider text-text-secondary">Question</p>
                 <p class="mt-2 text-lg font-medium text-text-main">@prompt</p>
             </div>
 
@@ -122,12 +120,12 @@
                 <div class="space-y-4">
                     <div>
                         <label for="study-answer" class="mb-1.5 block text-sm font-medium text-text-main">
-                            @(_reverseCards ? "Your question" : "Your answer")
+                            Your answer
                         </label>
                         <textarea id="study-answer"
                                   rows="3"
                                   class="tmm-input"
-                                  placeholder="@(_reverseCards ? "Type the question..." : "Type your answer...")"
+                                  placeholder="Type your answer..."
                                   @bind="_submittedAnswer"
                                   @bind:event="oninput"></textarea>
                     </div>
@@ -138,16 +136,22 @@
                             <span>@(_showHint ? "Hide hint" : "Show hint")</span>
                         </button>
 
-                        <button type="button" class="tmm-btn-primary" @onclick="SubmitAnswerAsync" disabled="@_isSubmitting">
-                            <LucideIcon Name="check" CssClass="h-4 w-4" />
-                            <span>@(_isSubmitting ? "Checking..." : "Check Answer")</span>
-                        </button>
+                        <div class="flex flex-wrap justify-end gap-2">
+                            <button type="button" class="tmm-btn-secondary" @onclick="AcceptAsHardRecallAsync" disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_submittedAnswer))">
+                                <LucideIcon Name="check-circle" CssClass="h-4 w-4" />
+                                <span>Mark recalled (Hard)</span>
+                            </button>
+                            <button type="button" class="tmm-btn-primary" @onclick="SubmitAnswerAsync" disabled="@(_isSubmitting || string.IsNullOrWhiteSpace(_submittedAnswer))">
+                                <LucideIcon Name="check" CssClass="h-4 w-4" />
+                                <span>@(_isSubmitting ? "Checking..." : "Check Answer")</span>
+                            </button>
+                        </div>
                     </div>
 
                     @if (_showHint)
                     {
                         <div class="rounded-lg bg-cream-warm/60 px-3 py-2 text-sm text-text-secondary" role="status">
-                            <strong class="text-text-main">Hint:</strong> @GetHintText(expectedAnswer, _reverseCards)
+                            <strong class="text-text-main">Hint:</strong> @GetHintText(expectedAnswer)
                         </div>
                     }
                 </div>
@@ -155,10 +159,10 @@
             else
             {
                 <div class="space-y-4">
-                    @if (_evaluation.IsCorrect)
+                    @if (_evaluation.IsCorrect || _wasHardRecall)
                     {
                         <AlertBanner Variant="AlertBanner.AlertVariant.Success"
-                                     Title="Correct!"
+                                     Title="@(_wasHardRecall ? "Accepted as a hard recall" : "Correct!")"
                                      Message="@_scheduleSummary" />
                     }
                     else
@@ -194,10 +198,11 @@
     private int _incorrectCount;
     private string _submittedAnswer = string.Empty;
     private bool _showHint;
-    private bool _reverseCards;
     private bool _isLoading = true;
     private bool _isSubmitting;
     private bool _isComplete;
+    private bool _wasHardRecall;
+    private readonly HashSet<Guid> _missedCardIds = [];
     private AnswerEvaluationResult? _evaluation;
     private string? _scheduleSummary;
     private string? _errorMessage;
@@ -215,6 +220,9 @@
         _incorrectCount = 0;
         _submittedAnswer = string.Empty;
         _evaluation = null;
+        _wasHardRecall = false;
+        _sessionId = null;
+        _missedCardIds.Clear();
         _showHint = false;
         _errorMessage = null;
 
@@ -246,6 +254,16 @@
 
     private async Task SubmitAnswerAsync()
     {
+        await GradeAnswerAsync(acceptAsHard: false);
+    }
+
+    private async Task AcceptAsHardRecallAsync()
+    {
+        await GradeAnswerAsync(acceptAsHard: true);
+    }
+
+    private async Task GradeAnswerAsync(bool acceptAsHard)
+    {
         _isSubmitting = true;
         _errorMessage = null;
 
@@ -258,10 +276,12 @@
             var card = _queue[_currentIndex];
             var now = DateTimeOffset.UtcNow;
 
-            var expectedAnswer = _reverseCards ? card.Flashcard.Question : card.Flashcard.Answer;
+            var expectedAnswer = card.Flashcard.Answer;
             _evaluation = AnswerEvaluator.Evaluate(_submittedAnswer, expectedAnswer);
+            _wasHardRecall = acceptAsHard;
+            var wasRecalled = _evaluation.IsCorrect || acceptAsHard;
 
-            if (_evaluation.IsCorrect)
+            if (wasRecalled)
             {
                 _correctCount++;
                 await StudyRepository.ResolveMistakeAsync(session.UserId, card.Flashcard.Id, token);
@@ -273,12 +293,20 @@
                     session.UserId,
                     card.Flashcard.Id,
                     _evaluation.OriginalSubmitted,
-                    card.Flashcard.Answer,
+                    expectedAnswer,
                     token);
             }
 
-            var nextState = Scheduler.ScheduleNext(card.ReviewState, session.UserId, card.Flashcard.Id, _evaluation.IsCorrect, now);
-            await StudyRepository.UpsertReviewStateAsync(nextState, token);
+            var shouldUpdateReviewState = wasRecalled || !_missedCardIds.Contains(card.Flashcard.Id);
+            CardReviewState? nextState = card.ReviewState;
+            if (shouldUpdateReviewState)
+            {
+                nextState = acceptAsHard
+                    ? Scheduler.ScheduleHard(card.ReviewState, session.UserId, card.Flashcard.Id, now)
+                    : Scheduler.ScheduleNext(card.ReviewState, session.UserId, card.Flashcard.Id, wasRecalled, now);
+                await StudyRepository.UpsertReviewStateAsync(nextState, token);
+                _queue[_currentIndex] = card with { ReviewState = nextState };
+            }
 
             await StudyRepository.RecordAttemptAsync(new ReviewAttempt
             {
@@ -288,13 +316,24 @@
                 SessionId = _sessionId,
                 SubmittedAnswer = _evaluation.OriginalSubmitted,
                 ExpectedAnswer = expectedAnswer,
-                IsCorrect = _evaluation.IsCorrect,
+                IsCorrect = wasRecalled,
                 ReviewedAt = now
             }, token);
 
-            _scheduleSummary = nextState.IntervalDays > 0
-                ? $"Scheduled next review in {nextState.IntervalDays} day(s) ({nextState.LearningStatus})."
-                : "Marked for relearning — will return in 15 minutes.";
+            if (!wasRecalled)
+            {
+                _missedCardIds.Add(card.Flashcard.Id);
+                _queue.Add(_queue[_currentIndex]);
+                _scheduleSummary = shouldUpdateReviewState
+                    ? "This card will return at the end of your queue for another recall attempt."
+                    : "This card will return again shortly. Your spaced-repetition score will not be penalized twice in this session.";
+            }
+            else if (nextState is not null)
+            {
+                _scheduleSummary = acceptAsHard
+                    ? $"Thanks for checking your recall. Scheduled again in {nextState.IntervalDays} day(s) with a shorter interval."
+                    : $"Scheduled next review in {nextState.IntervalDays} day(s) ({nextState.LearningStatus}).";
+            }
         }
         catch (Exception ex)
         {
@@ -306,30 +345,23 @@
         }
     }
 
-    private void SetReverseMode(ChangeEventArgs args)
-    {
-        _reverseCards = args.Value is bool enabled && enabled;
-        _submittedAnswer = string.Empty;
-        _showHint = false;
-    }
-
-    private static string GetHintText(string answer, bool reverseCards)
+    private static string GetHintText(string answer)
     {
         var words = answer.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        var responseName = reverseCards ? "question" : "answer";
         if (words.Length <= 2)
         {
             var wordLabel = words.Length == 1 ? "word" : "words";
-            return $"The {responseName} is short ({words.Length} {wordLabel}, {answer.Length} characters).";
+            return $"The answer is short ({words.Length} {wordLabel}, {answer.Length} characters).";
         }
 
-        return $"The {responseName} begins with “{string.Join(' ', words.Take(2))}…” and has {words.Length} words.";
+        return $"The answer begins with “{string.Join(' ', words.Take(2))}…” and has {words.Length} words.";
     }
 
     private async Task NextCardAsync()
     {
         _submittedAnswer = string.Empty;
         _evaluation = null;
+        _wasHardRecall = false;
         _scheduleSummary = null;
         _showHint = false;
 
@@ -346,6 +378,32 @@
         else
         {
             _currentIndex++;
+        }
+    }
+
+    private async Task ExitSessionAsync()
+    {
+        _errorMessage = null;
+
+        try
+        {
+            if (_sessionId.HasValue)
+            {
+                var token = await AuthProvider.GetValidAccessTokenAsync();
+                if (string.IsNullOrWhiteSpace(token))
+                {
+                    _errorMessage = "Your session expired before this study session could be closed. Please sign in again.";
+                    return;
+                }
+
+                await StudyRepository.AbandonSessionAsync(_sessionId.Value, token);
+            }
+
+            Navigation.NavigateTo("/decks");
+        }
+        catch (Exception ex)
+        {
+            _errorMessage = $"Unable to close the study session: {ex.Message}";
         }
     }
 }

@@ -50,13 +50,46 @@ public sealed partial class StrictAnswerEvaluator : IAnswerEvaluator
             return string.Empty;
         }
 
-        var trimmed = input.Trim();
+        var trimmed = TrailingPunctuationRegex().Replace(input.Trim(), string.Empty);
+        trimmed = ListSeparatorRegex().Replace(trimmed, " and ");
         var collapsedWhitespace = MultiWhitespaceRegex().Replace(trimmed, " ");
         return collapsedWhitespace.ToLowerInvariant();
     }
 
     private static bool IsCloseEnough(string submitted, string expected)
     {
+        var normalizedSubmitted = NormalizeForComparison(submitted);
+        var normalizedExpected = NormalizeForComparison(expected);
+        var submittedShortWords = GetWords(normalizedSubmitted);
+        var expectedShortWords = GetWords(normalizedExpected);
+        if (submittedShortWords.Length > 0 && submittedShortWords.Length <= 5 &&
+            submittedShortWords.Length == expectedShortWords.Length)
+        {
+            var typoCount = 0;
+            var onlyHasWordTypo = true;
+            for (var i = 0; i < submittedShortWords.Length; i++)
+            {
+                if (string.Equals(submittedShortWords[i], expectedShortWords[i], StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (++typoCount > 1 ||
+                    submittedShortWords[i].Length < 6 ||
+                    expectedShortWords[i].Length < 6 ||
+                    !HasAtMostOneCharacterDifference(submittedShortWords[i], expectedShortWords[i]))
+                {
+                    onlyHasWordTypo = false;
+                    break;
+                }
+            }
+
+            if (onlyHasWordTypo && typoCount == 1)
+            {
+                return true;
+            }
+        }
+
         var submittedWords = GetWords(submitted);
         var expectedWords = GetWords(expected);
         if (submittedWords.Length < 6 ||
@@ -70,6 +103,56 @@ public sealed partial class StrictAnswerEvaluator : IAnswerEvaluator
         var distance = GetWordEditDistance(submittedWords, expectedWords);
         var similarity = 1 - (double)distance / Math.Max(submittedWords.Length, expectedWords.Length);
         return similarity >= 0.88;
+    }
+
+    private static string NormalizeForComparison(string text)
+    {
+        var trimmed = TrailingPunctuationRegex().Replace(text.Trim(), string.Empty);
+        trimmed = ListSeparatorRegex().Replace(trimmed, " and ");
+        return MultiWhitespaceRegex().Replace(trimmed, " ").ToLowerInvariant();
+    }
+
+    private static bool HasAtMostOneCharacterDifference(string first, string second)
+    {
+        if (Math.Abs(first.Length - second.Length) > 1)
+        {
+            return false;
+        }
+
+        var firstIndex = 0;
+        var secondIndex = 0;
+        var differences = 0;
+
+        while (firstIndex < first.Length && secondIndex < second.Length)
+        {
+            if (first[firstIndex] == second[secondIndex])
+            {
+                firstIndex++;
+                secondIndex++;
+                continue;
+            }
+
+            if (++differences > 1)
+            {
+                return false;
+            }
+
+            if (first.Length > second.Length)
+            {
+                firstIndex++;
+            }
+            else if (second.Length > first.Length)
+            {
+                secondIndex++;
+            }
+            else
+            {
+                firstIndex++;
+                secondIndex++;
+            }
+        }
+
+        return differences + (firstIndex < first.Length || secondIndex < second.Length ? 1 : 0) <= 1;
     }
 
     private static string[] GetWords(string text) =>
@@ -107,4 +190,10 @@ public sealed partial class StrictAnswerEvaluator : IAnswerEvaluator
 
     [GeneratedRegex(@"\s+")]
     private static partial Regex MultiWhitespaceRegex();
+
+    [GeneratedRegex(@"[\p{P}\p{S}]+$")]
+    private static partial Regex TrailingPunctuationRegex();
+
+    [GeneratedRegex(@"\s*,\s*")]
+    private static partial Regex ListSeparatorRegex();
 }

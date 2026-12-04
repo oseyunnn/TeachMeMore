@@ -50,4 +50,21 @@ public sealed class Sm2SpacedRepetitionSchedulerTests
         Assert.Equal(1, failed.FailedReviews);
         Assert.True(failed.NextReviewAt < t0.AddDays(7).AddHours(1));
     }
+
+    [Fact]
+    public void ScheduleHard_RecordsRecallWithLowerEaseAndShorterInterval()
+    {
+        var userId = Guid.NewGuid();
+        var cardId = Guid.NewGuid();
+        var t0 = new DateTimeOffset(2026, 11, 26, 12, 0, 0, TimeSpan.Zero);
+        var prior = _scheduler.ScheduleNext(null, userId, cardId, isCorrect: true, t0);
+
+        var hard = _scheduler.ScheduleHard(prior, userId, cardId, t0.AddDays(1));
+
+        Assert.Equal(2, hard.SuccessfulReviews);
+        Assert.Equal(0, hard.FailedReviews);
+        Assert.Equal(3, hard.IntervalDays);
+        Assert.Equal(2.45m, hard.EaseFactor);
+        Assert.Equal(t0.AddDays(4), hard.NextReviewAt);
+    }
 }

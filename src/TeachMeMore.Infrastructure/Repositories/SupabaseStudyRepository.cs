@@ -114,9 +114,24 @@ public sealed class SupabaseStudyRepository : IStudyRepository
         var body = new
         {
             completed_at = DateTimeOffset.UtcNow,
+            total_cards = correctAnswers + incorrectAnswers,
             correct_answers = correctAnswers,
             incorrect_answers = incorrectAnswers,
             session_status = "completed"
+        };
+
+        using var req = _client.CreateRequest(HttpMethod.Patch, $"rest/v1/review_sessions?id=eq.{sessionId}", accessToken: accessToken, body: body);
+        using var _ = await _client.SendAsync(req, cancellationToken);
+    }
+
+    public async Task AbandonSessionAsync(Guid sessionId, string accessToken, CancellationToken cancellationToken = default)
+    {
+        if (!_client.IsConfigured) return;
+
+        var body = new
+        {
+            completed_at = DateTimeOffset.UtcNow,
+            session_status = "abandoned"
         };
 
         using var req = _client.CreateRequest(HttpMethod.Patch, $"rest/v1/review_sessions?id=eq.{sessionId}", accessToken: accessToken, body: body);

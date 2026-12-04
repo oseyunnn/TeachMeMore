@@ -34,6 +34,7 @@ public interface IStudyRepository
     Task<IReadOnlyList<StudyCardItem>> GetMistakePracticeCardsAsync(Guid userId, string accessToken, CancellationToken cancellationToken = default);
     Task<ReviewSession?> StartSessionAsync(Guid userId, Guid? deckId, int totalCards, string accessToken, CancellationToken cancellationToken = default);
     Task CompleteSessionAsync(Guid sessionId, int correctAnswers, int incorrectAnswers, string accessToken, CancellationToken cancellationToken = default);
+    Task AbandonSessionAsync(Guid sessionId, string accessToken, CancellationToken cancellationToken = default);
     Task RecordAttemptAsync(ReviewAttempt attempt, string accessToken, CancellationToken cancellationToken = default);
     Task UpsertReviewStateAsync(CardReviewState state, string accessToken, CancellationToken cancellationToken = default);
     Task UpsertMistakeAsync(Guid userId, Guid flashcardId, string submittedAnswer, string expectedAnswer, string accessToken, CancellationToken cancellationToken = default);
