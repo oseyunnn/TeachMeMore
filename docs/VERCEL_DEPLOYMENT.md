@@ -4,7 +4,7 @@ TeachMeMore keeps its Blazor Interactive Server architecture and can be deployed
 
 ## Deploy
 
-1. Import the repository into Vercel. `Dockerfile.vercel` selects the Container preset instead of the React tooling in `react-app/`.
+1. Import the repository into Vercel. The repository's `vercel.json` defines one public `app` container service using `Dockerfile.vercel`; `react-app/` is compiled into the container during the build and is not deployed as a separate service.
 2. Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` in Vercel's project environment variables for each environment. Never set a service-role key for this app.
 3. Ensure Vercel WebSocket support is available for the project. Blazor Interactive Server uses SignalR WebSockets for its interactive circuits.
 4. Deploy and verify account creation, sign-in, deck saves, file imports, study sessions, and a reconnect after a deployment.

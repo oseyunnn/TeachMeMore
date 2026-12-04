@@ -11,31 +11,55 @@ module.exports = {
   theme: {
     extend: {
       colors: {
+        sage: {
+          DEFAULT: '#6F8062',
+          deep: '#52634A',
+          pale: '#EDF1E8',
+          light: '#F5F7F1'
+        },
+        olive: {
+          DEFAULT: '#7D8060',
+          pale: '#F1F0E4'
+        },
+        terracotta: {
+          DEFAULT: '#B56F55',
+          deep: '#8F553F',
+          pale: '#F7ECE5'
+        },
+        butter: {
+          DEFAULT: '#DABF69',
+          pale: '#FBF5D9',
+          deep: '#9A7F32'
+        },
+        botanical: {
+          DEFAULT: '#8A9A72',
+          pale: '#E9EEDC'
+        },
         rose: {
-          primary: '#C9829B',
-          deep: '#A95F7C',
-          blush: '#FFF6F8',
-          pale: '#FCEBF0'
+          primary: '#6F8062',
+          deep: '#52634A',
+          blush: '#F5F7F1',
+          pale: '#EDF1E8'
         },
         lavender: {
-          DEFAULT: '#B7A6D8',
-          soft: '#F5F1FB'
+          DEFAULT: '#8A9A72',
+          soft: '#EDF1E8'
         },
         cream: {
-          warm: '#FFF9F1'
+          warm: '#FBF9F2'
         },
         paper: {
-          edge: '#E8D8DF'
+          edge: '#DDE2D3'
         },
         ink: {
-          soft: '#514550'
+          soft: '#52634A'
         },
         text: {
-          main: '#39313B',
-          secondary: '#766D79'
+          main: '#34412F',
+          secondary: '#65705A'
         },
         border: {
-          subtle: '#E9DEE5'
+          subtle: '#DFE3D3'
         },
         surface: {
           white: '#FFFFFF'
@@ -48,7 +72,8 @@ module.exports = {
         }
       },
       fontFamily: {
-        sans: ['"DM Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif']
+        sans: ['"DM Sans"', 'ui-sans-serif', 'system-ui', '-apple-system', 'sans-serif'],
+        serif: ['"Cormorant Garamond"', 'Georgia', '"Times New Roman"', 'serif']
       },
       spacing: {
         1: '4px',
