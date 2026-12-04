@@ -83,7 +83,7 @@
             await AuthProvider.SetSessionAsync(result.Session);
             var target = !string.IsNullOrWhiteSpace(ReturnUrl) && ReturnUrl.StartsWith('/') && !ReturnUrl.StartsWith("//")
                 ? ReturnUrl
-                : "/";
+                : "/dashboard";
             Navigation.NavigateTo(target, replace: true);
         }
         catch (Exception ex)

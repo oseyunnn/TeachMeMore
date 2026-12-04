@@ -1,12 +1,9 @@
 @page "/settings"
 @attribute [Authorize]
 @using System.ComponentModel.DataAnnotations
-@using Microsoft.Extensions.Options
-@using TeachMeMore.Infrastructure.Configuration
 @inject IAuthService AuthService
 @inject SupabaseAuthenticationStateProvider AuthProvider
 @inject UserSessionState SessionState
-@inject IOptions<SupabaseOptions> SupabaseOptions
 
 <PageTitle>Settings — TeachMeMore</PageTitle>
 
@@ -49,12 +46,6 @@
                 <div class="flex items-center justify-between border-b border-border-subtle pb-2">
                     <dt class="text-text-secondary">Signed in as</dt>
                     <dd class="font-medium text-text-main">@(SessionState.CurrentSession?.Email ?? "Unknown")</dd>
-                </div>
-                <div class="flex items-center justify-between border-b border-border-subtle pb-2">
-                    <dt class="text-text-secondary">Supabase integration</dt>
-                    <dd class="font-medium @(SupabaseOptions.Value.IsConfigured ? "text-status-success" : "text-status-warning")">
-                        @(SupabaseOptions.Value.IsConfigured ? "Configured" : "Not configured")
-                    </dd>
                 </div>
                 <div class="flex items-center justify-between">
                     <dt class="text-text-secondary">Session expires</dt>

@@ -4,7 +4,7 @@
 
 <aside class="@GetSidebarClasses()" aria-label="Main navigation">
     <div class="@($"flex min-h-[73px] items-center justify-between border-b border-border-subtle {(_isCollapsed ? "px-1.5" : "px-4")} py-4")">
-        <a href="/"
+        <a href="/dashboard"
            class="flex min-w-0 items-center gap-3"
            title="TeachMeMore home"
            aria-label="TeachMeMore home"
@@ -32,7 +32,7 @@
         {
             <p class="px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-text-secondary">Learn</p>
         }
-        <NavLink href="/" Match="NavLinkMatch.All" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Dashboard" aria-label="Dashboard" @onclick="CloseMobile">
+        <NavLink href="/dashboard" Match="NavLinkMatch.All" class="@GetNavItemClass()" ActiveClass="@NavActiveClass" title="Dashboard" aria-label="Dashboard" @onclick="CloseMobile">
             <LucideIcon Name="layout-dashboard" CssClass="h-4 w-4 shrink-0" />
             @if (ShowLabels) { <span>Dashboard</span> }
         </NavLink>
@@ -110,7 +110,7 @@
 
 @code {
     private const string NavActiveClass =
-        "!bg-rose-pale !text-rose-deep font-semibold";
+        "!bg-sage-pale !text-sage-deep font-semibold";
     private bool _isCollapsed;
     private bool ShowLabels => !_isCollapsed || IsMobileOpen;
 
@@ -121,7 +121,7 @@
     public EventCallback OnCloseMobile { get; set; }
 
     private string GetSidebarClasses() =>
-        $"tmm-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border-subtle bg-surface-white transition-all duration-200 lg:static lg:translate-x-0 {(_isCollapsed ? "lg:w-16" : "lg:w-64")} {(IsMobileOpen ? "translate-x-0" : "-translate-x-full")}";
+        $"tmm-sidebar fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-border-subtle bg-[#FBF9F2] transition-all duration-200 lg:static lg:translate-x-0 {(_isCollapsed ? "lg:w-16" : "lg:w-64")} {(IsMobileOpen ? "translate-x-0" : "-translate-x-full")}";
 
     private string GetNavItemClass() =>
         $"flex items-center rounded-lg py-2 text-sm font-medium text-text-secondary transition-colors hover:bg-rose-pale/60 hover:text-text-main {(_isCollapsed && !IsMobileOpen ? "justify-center px-2" : "gap-3 px-3")}";

@@ -3,18 +3,18 @@
 @tailwind utilities;
 
 :root {
-  --color-rose-primary: #C9829B;
-  --color-rose-deep: #A95F7C;
-  --color-rose-blush: #FFF6F8;
-  --color-rose-pale: #FCEBF0;
-  --color-lavender: #B7A6D8;
-  --color-lavender-soft: #F5F1FB;
-  --color-cream-warm: #FFF9F1;
-  --color-paper-edge: #E8D8DF;
-  --color-ink-soft: #514550;
-  --color-text-main: #39313B;
-  --color-text-secondary: #766D79;
-  --color-border-subtle: #E9DEE5;
+  --color-rose-primary: #6F8062;
+  --color-rose-deep: #52634A;
+  --color-rose-blush: #F5F7F1;
+  --color-rose-pale: #EDF1E8;
+  --color-lavender: #8A9A72;
+  --color-lavender-soft: #EDF1E8;
+  --color-cream-warm: #FBF9F2;
+  --color-paper-edge: #DDE2D3;
+  --color-ink-soft: #52634A;
+  --color-text-main: #34412F;
+  --color-text-secondary: #65705A;
+  --color-border-subtle: #DFE3D3;
   --color-surface-white: #FFFFFF;
   --color-status-success: #6E9D83;
   --color-status-warning: #C99556;
@@ -33,7 +33,7 @@
   }
 
   h1 {
-    @apply text-[28px] md:text-[32px] font-semibold tracking-tight text-text-main leading-tight;
+    @apply font-serif text-[32px] md:text-[38px] font-semibold tracking-tight text-text-main leading-tight;
   }
 
   h2 {
@@ -69,6 +69,34 @@
 }
 
 @layer components {
+  .tmm-app-shell {
+    background-image:
+      radial-gradient(circle at 92% 8%, rgb(218 191 105 / 12%), transparent 22rem),
+      radial-gradient(circle at 8% 78%, rgb(111 128 98 / 10%), transparent 26rem);
+  }
+
+  .tmm-botanical-banner {
+    background:
+      linear-gradient(135deg, rgb(255 255 255 / 92%), rgb(237 241 232 / 92%)),
+      radial-gradient(circle at 85% 20%, rgb(218 191 105 / 28%), transparent 14rem);
+  }
+
+  .tmm-botanical-banner::after {
+    content: "";
+    position: absolute;
+    right: 8%;
+    bottom: -58px;
+    width: 150px;
+    height: 150px;
+    border: 1px solid rgb(111 128 98 / 18%);
+    border-radius: 58% 42% 64% 36%;
+    transform: rotate(18deg);
+    box-shadow:
+      -28px 20px 0 -20px rgb(181 111 85 / 35%),
+      24px -18px 0 -22px rgb(218 191 105 / 45%);
+    pointer-events: none;
+  }
+
   .tmm-card {
     @apply rounded-xl border border-border-subtle bg-surface-white p-6 transition-all duration-200 ease-out;
     box-shadow: 0 1px 2px rgb(57 49 59 / 3%);

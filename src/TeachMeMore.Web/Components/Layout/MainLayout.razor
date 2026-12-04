@@ -1,6 +1,6 @@
 ﻿@inherits LayoutComponentBase
 
-<div class="flex min-h-screen bg-rose-blush text-text-main">
+<div class="tmm-app-shell flex min-h-screen bg-[#F5F7F1] text-text-main">
     @if (_mobileMenuOpen)
     {
         <div class="fixed inset-0 z-30 bg-text-main/25 backdrop-blur-[1px] lg:hidden"
@@ -11,7 +11,7 @@
     <Sidebar IsMobileOpen="_mobileMenuOpen" OnCloseMobile="CloseMobileMenu" />
 
     <div class="flex min-w-0 flex-1 flex-col">
-        <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border-subtle bg-surface-white/90 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
+        <header class="sticky top-0 z-20 flex h-16 items-center justify-between border-b border-border-subtle bg-[#FBF9F2]/95 px-4 backdrop-blur-sm sm:px-6 lg:px-8">
             <div class="flex items-center gap-3">
                 <button type="button"
                         class="rounded-lg p-2 text-text-secondary hover:bg-rose-pale hover:text-text-main lg:hidden"

@@ -1,4 +1,4 @@
-@page "/"
+@page "/dashboard"
 @attribute [Authorize]
 @inject IStudyRepository StudyRepository
 @inject SupabaseAuthenticationStateProvider AuthProvider
@@ -7,12 +7,12 @@
 <PageTitle>Dashboard — TeachMeMore</PageTitle>
 
 <div class="tmm-animate-in space-y-8">
-    <div class="tmm-welcome-panel tmm-paper-sheet tmm-paper-sheet-taped flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
-        <div class="max-w-2xl">
-            <p class="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-rose-deep">Your study nook</p>
-            <h1>Welcome back@(string.IsNullOrWhiteSpace(DisplayName) ? "" : $", {DisplayName}")</h1>
-            <p class="mt-1 text-sm text-text-secondary">
-                Your learning progress and next reviews, all in one place.
+    <div class="tmm-welcome-panel tmm-botanical-banner relative flex flex-col gap-5 overflow-hidden sm:flex-row sm:items-center sm:justify-between">
+        <div class="relative z-10 max-w-2xl">
+            <p class="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-sage-deep">Today's study nook</p>
+            <h1 class="font-serif text-[34px] md:text-[40px]">Welcome back@(string.IsNullOrWhiteSpace(DisplayName) ? "" : $", {DisplayName}")</h1>
+            <p class="mt-2 max-w-xl text-sm leading-6 text-text-secondary">
+                A calm place to collect ideas, review what matters, and keep your learning moving.
             </p>
         </div>
         <div class="flex flex-wrap gap-2 sm:justify-end">
@@ -44,8 +44,8 @@
     {
         @if (_analytics.TotalCards == 0)
         {
-            <section class="rounded-xl border border-rose-primary/25 bg-surface-white p-6 sm:p-8">
-                <p class="text-sm font-medium text-rose-deep">Your study space is ready</p>
+            <section class="rounded-2xl border border-sage/20 bg-[linear-gradient(135deg,#FFFFFF,#EDF1E8)] p-6 sm:p-8">
+                <p class="text-sm font-semibold text-sage-deep">Your study space is ready</p>
                 <h2 class="mt-2">Start with a deck or your class materials</h2>
                 <p class="mt-2 max-w-2xl text-sm leading-6 text-text-secondary">
                     Create a deck for a subject, or import notes and documents to prepare editable flashcards.
@@ -62,23 +62,24 @@
                       Value="@_analytics.TotalCards.ToString()"
                       Hint="@($"{_analytics.CardsBeingLearned} being learned")"
                       Icon="layers"
-                      IconBgClass="bg-rose-pale" />
+                      IconBgClass="bg-sage-pale" />
             <StatCard Label="Cards learned"
                       Value="@_analytics.CardsLearned.ToString()"
                       Hint="Marked as mastered through reviews"
                       Icon="check-circle"
-                      IconBgClass="bg-lavender-soft" />
+                      IconBgClass="bg-botanical-pale" />
             <StatCard Label="Due today"
                       Value="@_analytics.CardsDue.ToString()"
                       Hint="Ready for review"
                       Icon="clock"
-                      IconBgClass="bg-cream-warm" />
+                      IconBgClass="bg-butter-pale" />
             <StatCard Label="Daily streak"
                       Value="@($"{_analytics.DailyStreak} day(s)")"
                       Hint="@($"{_analytics.OverallAccuracy}% overall accuracy")"
                       Icon="flame"
-                      IconBgClass="bg-rose-pale" />
+                      IconBgClass="bg-terracotta-pale" />
         </section>
+
 
         <div class="grid gap-6 lg:grid-cols-3">
             <section class="tmm-card lg:col-span-2">
