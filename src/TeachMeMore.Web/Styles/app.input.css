@@ -187,45 +187,22 @@
   }
 
   .tmm-brand-mark {
-    @apply relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-rose-primary/35 bg-rose-blush text-rose-deep;
-    border-radius: 12px 12px 8px 12px;
-    box-shadow: 1px 2px 0 rgb(232 216 223 / 80%);
+    @apply relative inline-flex shrink-0 items-center justify-center overflow-hidden border border-sage/20 bg-sage-pale;
+    border-radius: 46% 54% 48% 52%;
+    box-shadow: 0 2px 0 rgb(82 99 74 / 12%);
   }
 
   .tmm-brand-mark-full {
-    @apply h-11 w-11;
+    @apply h-12 w-12;
   }
 
   .tmm-brand-mark-compact {
-    @apply h-8 w-8;
+    @apply h-9 w-9;
   }
 
-  .tmm-brand-monogram {
-    position: relative;
-    z-index: 1;
-    font-family: Georgia, "Times New Roman", serif;
-    font-size: 1.25rem;
-    font-style: italic;
-    font-weight: 700;
-    letter-spacing: -0.16em;
-    line-height: 1;
-    transform: translateX(-0.06em);
-  }
-
-  .tmm-brand-mark-compact .tmm-brand-monogram {
-    font-size: 1rem;
-  }
-
-  .tmm-brand-mark-rule {
-    position: absolute;
-    bottom: 6px;
-    width: 58%;
-    height: 1px;
-    background-color: rgb(201 130 155 / 65%);
-  }
-
-  .tmm-brand-mark-compact .tmm-brand-mark-rule {
-    bottom: 4px;
+  .tmm-brand-illustration {
+    @apply h-full w-full;
+    padding: 2px;
   }
 
   .tmm-upload-dropzone {
